@@ -1,0 +1,4592 @@
+GATHERED CODE FROM /resources
+Each section preserves the original file contents; paths are relative to the repository root.
+
+================================================================================
+FILE: resources/cars/cars.lua
+================================================================================
+-- ============================================================
+-- cars.lua — Lesson 2: cars
+-- Built after inventory.lua. Plain Lua, no game-engine functions,
+-- no dependencies — it runs the same way inventory.lua does.
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. A boolean: engineOn is either true or false (on or off).
+--   2. An if with more than one check: key first, then fuel.
+--   3. The same recipe as the shop: check -> move -> report.
+--
+-- This file stands alone so you can run it by itself. It reuses
+-- the two car items from inventory.lua with the same starting
+-- values: carKey = 1, fuelCan = 1.
+-- ============================================================
+
+-- The car: one slot per fact, same as the inventory
+carModel = "Sedan"
+carSpeed = 0
+carFuel = 50        -- out of 100
+engineOn = false    -- false = off, true = on
+
+-- From inventory.lua
+carKey = 1          -- the key cut for YOUR car; not buyable
+fuelCan = 1         -- full can, ready to pour in
+
+-- ============================================================
+-- DISPLAY — print the car's state
+-- ============================================================
+function showCar()
+    print("--- " .. carModel .. " ---")
+    if engineOn then
+        print("Engine: ON | Speed: " .. carSpeed .. " | Fuel: " .. carFuel)
+    else
+        print("Engine: OFF | Speed: " .. carSpeed .. " | Fuel: " .. carFuel)
+    end
+end
+
+-- ============================================================
+-- START — needs the key AND fuel, in that order
+-- ============================================================
+function startCar()
+    if carKey < 1 then
+        print("No car key! You can't start a car that isn't yours.")
+    elseif carFuel <= 0 then
+        print("Tank is empty. Refuel before you start.")
+    else
+        engineOn = true
+        print("Engine started.")
+    end
+end
+
+-- ============================================================
+-- DRIVE — only works with the engine on, and it costs fuel
+-- ============================================================
+function drive()
+    if not engineOn then
+        print("Engine is off. Start the car first.")
+    elseif carFuel <= 0 then
+        print("Out of fuel! The engine stalls.")
+        engineOn = false
+        carSpeed = 0
+    else
+        carSpeed = carSpeed + 20
+        carFuel = carFuel - 10
+        print("Driving... Speed: " .. carSpeed .. " | Fuel: " .. carFuel)
+    end
+end
+
+-- ============================================================
+-- STOP — engine off, speed back to zero
+-- ============================================================
+function stopCar()
+    engineOn = false
+    carSpeed = 0
+    print("Engine off. Car stopped.")
+end
+
+-- ============================================================
+-- REFUEL — spends one fuel can, fuel caps at 100
+-- ============================================================
+function refuel()
+    if fuelCan < 1 then
+        print("No fuel cans left!")
+    else
+        fuelCan = fuelCan - 1
+        carFuel = math.min(100, carFuel + 50)
+        print("Refueled. Fuel: " .. carFuel .. " | Fuel cans left: " .. fuelCan)
+    end
+end
+
+-- ============================================================
+-- TRY IT — a short drive, in order
+-- ============================================================
+showCar()      -- Engine OFF, fuel 50
+startCar()     -- needs key (have it) and fuel (have it) -> ON
+drive()        -- speed 20, fuel 40
+drive()        -- speed 40, fuel 30
+refuel()       -- spends the fuel can, fuel 80
+stopCar()      -- engine OFF, speed 0
+showCar()      -- the end state, all in one place
+
+================================================================================
+FILE: resources/cars/imports.lua
+================================================================================
+-- ============================================================
+-- imports.lua — Lesson 11: importing specialized cars
+-- Built after cars (2), jobs (3), maps tables (9), and the
+-- tabled inventory (10). New file alongside cars.lua, which
+-- is NOT modified. Plain Lua, no game-engine functions.
+--
+-- "Specialized" = built for one purpose: a taxi cab, a
+-- delivery van, an armored SUV, an electric sports car.
+-- You don't buy these off a lot — you IMPORT them: pay the
+-- price plus an import fee, and the car joins your garage.
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. A catalog table: every importable car is data —
+--      price, top speed, tank, health, and a special trait.
+--   2. Percentage math: the fee is 15% of the price, so
+--      total = price + (price * 15 // 100). The // is
+--      integer division — it drops the decimal, so gold
+--      stays in whole numbers (no 920.0 gold).
+--   3. LIST tables: the garage is numbered slots (1, 2, 3),
+--      not named ones. #garage counts it, and a numeric
+--      for loop (for i = 1, #garage) walks or searches it.
+--   4. Owning vs driving: the garage holds your cars; ONE
+--      of them is currentCar — setCar() swaps which.
+--
+-- Starting values: gold 3000 (a lot of Lesson 3 shifts),
+-- your garage holds just the Sedan from Lesson 2.
+-- ============================================================
+
+gold = 3000
+importFeePercent = 15
+
+-- The import catalog: key -> the car's data
+imports = {
+    taxiCab = {
+        name = "Taxi Cab", price = 800, topSpeed = 110,
+        tank = 60, health = 100, jobBonus = 20,
+        special = "Taxi shifts pay +20 gold",
+    },
+    deliveryVan = {
+        name = "Delivery Van", price = 1200, topSpeed = 100,
+        tank = 80, health = 100, jobBonus = 30,
+        special = "Delivery shifts pay +30 gold",
+    },
+    armoredSUV = {
+        name = "Armored SUV", price = 2500, topSpeed = 130,
+        tank = 90, health = 200, jobBonus = 0,
+        special = "Armored body: 200 health instead of 100",
+    },
+    zipzap = {
+        name = "ZipZap", price = 2000, topSpeed = 180,
+        tank = 50, health = 100, jobBonus = 0,
+        special = "Electric: near-silent, fastest thing you own",
+    },
+}
+
+-- The garage: a LIST of car names you own
+garage = { "Sedan" }
+
+-- The car you're in right now (starts as the Sedan)
+currentCarKey = "sedan"
+currentCar = { name = "Sedan", topSpeed = 120, tank = 100,
+               fuel = 80, health = 100, special = "Your first car" }
+
+-- ============================================================
+-- OWNERSHIP — search the list for a name
+-- ============================================================
+function ownsCar(carName)
+    for i = 1, #garage do
+        if garage[i] == carName then
+            return true
+        end
+    end
+    return false
+end
+
+-- ============================================================
+-- IMPORT — check (listed? owned? gold?) -> move -> report
+-- total = price + fee, and the fee is a percentage
+-- ============================================================
+function importCar(carKey)
+    local car = imports[carKey]
+    if car == nil then
+        print("The importer can't get a: " .. carKey)
+    elseif ownsCar(car.name) then
+        print("You already own a " .. car.name .. ".")
+    else
+        local fee = car.price * importFeePercent // 100
+        local total = car.price + fee
+        if gold < total then
+            print("Not enough gold: " .. car.name .. " is " .. car.price ..
+                  " + " .. fee .. " import fee = " .. total .. ".")
+        else
+            gold = gold - total
+            garage[#garage + 1] = car.name
+            print("Imported! " .. car.name .. " for " .. total ..
+                  " gold (" .. fee .. " fee). Gold: " .. gold)
+            print("Special: " .. car.special)
+        end
+    end
+end
+
+-- ============================================================
+-- SET CAR — swap which owned car you're driving.
+-- A fresh import arrives with a full tank.
+-- ============================================================
+function setCar(carKey)
+    local car = imports[carKey]
+    if carKey == "sedan" then
+        currentCarKey = "sedan"
+        currentCar = { name = "Sedan", topSpeed = 120, tank = 100,
+                       fuel = 80, health = 100,
+                       special = "Your first car" }
+        print("You're in the Sedan.")
+    elseif car == nil then
+        print("No such car: " .. carKey)
+    elseif not ownsCar(car.name) then
+        print("You don't own the " .. car.name .. ". Import it first.")
+    else
+        currentCarKey = carKey
+        currentCar = { name = car.name, topSpeed = car.topSpeed,
+                       tank = car.tank, fuel = car.tank,
+                       health = car.health, special = car.special }
+        print("You're in the " .. car.name .. ". Fuel: " ..
+              currentCar.fuel .. " | Health: " .. currentCar.health)
+    end
+end
+
+-- ============================================================
+-- DISPLAY — the garage list, numbered
+-- ============================================================
+function showGarage()
+    print("Garage (" .. #garage .. " cars) | Gold: " .. gold)
+    for i = 1, #garage do
+        print(i .. ". " .. garage[i])
+    end
+    print("Current car: " .. currentCar.name ..
+          " | Top speed: " .. currentCar.topSpeed ..
+          " | Special: " .. currentCar.special)
+end
+
+-- ============================================================
+-- TRY IT — import the job cars, get refused on the SUV
+-- ============================================================
+showGarage()              -- 1 car: the Sedan
+importCar("taxiCab")      -- 800 + 120 fee = 920 -> gold 2080
+importCar("taxiCab")      -- refused: already in the garage
+importCar("armoredSUV")   -- refused: 2875 total, you have 2080
+importCar("deliveryVan")  -- 1200 + 180 fee = 1380 -> gold 700
+importCar("hoverboard")   -- refused: the importer can't get one
+setCar("deliveryVan")     -- full tank 80, ready to work
+setCar("armoredSUV")      -- refused: you don't own it
+showGarage()              -- 3 cars, current: Delivery Van
+
+================================================================================
+FILE: resources/custom/custom_content.lua
+================================================================================
+-- ============================================================
+-- custom_content.lua — Lesson 13: adding custom content
+-- Built after tables (9, 10), imports (11), wired jobs (12).
+-- Plain Lua, no game-engine functions, no dependencies.
+--
+-- THE PATTERN: custom content is DATA in a registry.
+-- A registry is one labeled table per category:
+--
+--   CustomVendors   CustomVehicles   CustomArmour
+--   CustomAmmo      CustomFirearms
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. Registration functions are gatekeepers: an entry
+--      only lands in a registry if it has a label, the
+--      category's required field, and a key nobody used.
+--   2. Cross-links get checked: a firearm cannot register
+--      unless its ammo type already exists — either one of
+--      the base ammo types or a custom ammo entry.
+--   3. Labeled tables need a pairs loop to count them.
+--      The # operator from Lesson 11 only counts LISTS.
+--   4. Adding content never touches game logic. The shop,
+--      garage, and weapon systems look content UP later —
+--      exactly how the Lesson 10 prices table worked.
+--
+-- In a real FiveM resource, these keys are the names the
+-- engine side will load models, items, and weapons for.
+-- This lesson builds the data layer those systems read.
+-- ============================================================
+
+-- The five registries: empty boxes, ready to fill
+CustomVendors = {}
+CustomVehicles = {}
+CustomArmour = {}
+CustomAmmo = {}
+CustomFirearms = {}
+
+-- Ammo types that already exist from Lesson 1 / Lesson 4.
+-- A custom firearm may use one of these OR a custom type.
+BaseAmmoTypes = { ammo = true, pistolAmmo = true }
+
+-- ============================================================
+-- COUNT — walk a labeled table with pairs and tally it
+-- ============================================================
+local function countEntries(registry)
+    local count = 0
+    for _key in pairs(registry) do
+        count = count + 1
+    end
+    return count
+end
+
+-- ============================================================
+-- THE GATEKEEPER — one helper every category shares.
+-- Checks: data exists, label exists, required field
+-- exists, key is not already taken. Then the entry lands.
+-- ============================================================
+local function addToRegistry(registry, kindName, key, data, requiredField)
+    if data == nil then
+        print("No data given for custom " .. kindName .. ": " .. key)
+        return false
+    elseif data.label == nil then
+        print("Custom " .. kindName .. " " .. key .. " needs a label.")
+        return false
+    elseif data[requiredField] == nil then
+        print("Custom " .. kindName .. " " .. key .. " is missing: " ..
+              requiredField)
+        return false
+    elseif registry[key] ~= nil then
+        print("Custom " .. kindName .. " key already used: " .. key)
+        return false
+    else
+        registry[key] = data
+        print("Added " .. kindName .. ": " .. data.label ..
+              " [" .. key .. "]")
+        return true
+    end
+end
+
+-- ============================================================
+-- THE FIVE DOORS — one add function per category.
+-- Each door names the field that category cannot live
+-- without. Everything else about the entry is your data.
+-- ============================================================
+function addVendor(key, data)
+    -- a vendor must say what it sells
+    return addToRegistry(CustomVendors, "vendor", key, data, "sells")
+end
+
+function addVehicle(key, data)
+    -- a vehicle must have a price
+    return addToRegistry(CustomVehicles, "vehicle", key, data, "price")
+end
+
+function addArmour(key, data)
+    -- armour must say how much it protects
+    return addToRegistry(CustomArmour, "armour", key, data, "protection")
+end
+
+function addAmmo(key, data)
+    -- ammo must have a per-round price
+    return addToRegistry(CustomAmmo, "ammo", key, data, "pricePerRound")
+end
+
+function addFirearm(key, data)
+    -- a firearm must name a REAL ammo type before the
+    -- gatekeeper even sees it: base ammo or custom ammo
+    if data == nil or data.ammoType == nil then
+        print("Custom firearm " .. key .. " is missing: ammoType")
+        return false
+    elseif CustomAmmo[data.ammoType] == nil
+       and BaseAmmoTypes[data.ammoType] == nil then
+        print("Custom firearm " .. key .. " wants unknown ammo: " ..
+              data.ammoType)
+        return false
+    else
+        return addToRegistry(CustomFirearms, "firearm", key, data, "damage")
+    end
+end
+
+-- ============================================================
+-- LOOK ONE UP — the same nil check as always
+-- ============================================================
+function showOne(registry, kindName, key)
+    local data = registry[key]
+    if data == nil then
+        print("No custom " .. kindName .. " called: " .. key)
+    else
+        print(kindName .. " [" .. key .. "]: " .. data.label)
+    end
+end
+
+-- ============================================================
+-- DISPLAY — how much custom content the world has
+-- ============================================================
+function showCustomSummary()
+    print("Custom content: " ..
+          countEntries(CustomVendors) .. " vendors, " ..
+          countEntries(CustomVehicles) .. " vehicles, " ..
+          countEntries(CustomArmour) .. " armour, " ..
+          countEntries(CustomAmmo) .. " ammo, " ..
+          countEntries(CustomFirearms) .. " firearms")
+end
+
+-- ============================================================
+-- THE CONTENT PACK — this is the part you edit to grow
+-- the world. One call per custom thing. Ammo goes in
+-- BEFORE firearms, because firearms look their ammo up.
+-- ============================================================
+
+-- Custom vendors
+addVendor("glizzysDepot", {
+    label = "Glizzys Depot", type = "fuel + snacks",
+    place = "glizzysGas", sells = { "fuel", "glizzyDog", "water" },
+})
+addVendor("tummyExpress", {
+    label = "Tanaz-tummy Express", type = "food",
+    place = "tummy2", sells = { "beans", "energyDrink" },
+})
+-- sells = { "ammo" } is a CATEGORY entry: every ammo type,
+-- base or custom — this vendor carries ALL ammo.
+addVendor("tanazAmmo", {
+    label = "Tanaz Ammo", type = "all ammo",
+    place = "gunStore", sells = { "ammo" },
+})
+
+-- Custom vehicles
+addVehicle("zipzapGT", {
+    label = "ZipZap GT", class = "electric sports",
+    price = 3200, topSpeed = 195, tank = 50, health = 100,
+    special = "The ZipZap's big sibling: silent and faster",
+})
+addVehicle("tummyTruck", {
+    label = "Tanaz Tummy Truck", class = "food truck",
+    price = 1600, topSpeed = 95, tank = 90, health = 120,
+    special = "Food runs pay +25 gold",
+})
+
+-- Custom armour
+addArmour("kevlarVest", {
+    label = "Ballistic Vest", price = 350,
+    protection = 50, durability = 100, weight = 6,
+})
+addArmour("ceramicCarrier", {
+    label = "Ceramic Plate Carrier", price = 650,
+    protection = 80, durability = 140, weight = 11,
+})
+
+-- Custom ammo (before firearms — they look these up)
+addAmmo("rounds556", {
+    label = "5.56 Rounds", caliber = "5.56", pricePerRound = 3,
+})
+addAmmo("shells12", {
+    label = "12 Gauge Shells", caliber = "12 gauge", pricePerRound = 5,
+})
+
+-- Custom firearms
+addFirearm("bushidoCarbine", {
+    label = "Bushido Carbine", price = 900,
+    ammoType = "rounds556", damage = 34, fireMode = "burst",
+})
+addFirearm("harborShotgun", {
+    label = "Harbor Shotgun", price = 700,
+    ammoType = "shells12", damage = 70, fireMode = "pump",
+})
+
+-- ============================================================
+-- TRY IT — look content up, watch the gatekeeper refuse,
+-- then add one more vehicle live
+-- ============================================================
+showCustomSummary()       -- 3 vendors, 2 vehicles, 2 armour, 2 ammo, 2 firearms
+showOne(CustomVehicles, "vehicle", "zipzapGT")
+showOne(CustomFirearms, "firearm", "bushidoCarbine")
+addVendor("glizzysDepot", {
+    label = "Glizzys Depot 2", type = "fuel + snacks",
+    place = "g2g5", sells = { "fuel" },
+})                        -- refused: key already used
+addFirearm("laserGun", {
+    label = "Laser Gun", price = 9999, damage = 99,
+})                        -- refused: missing ammoType
+addFirearm("railGun", {
+    label = "Rail Gun", price = 5000, ammoType = "plasmaCell",
+    damage = 120, fireMode = "single",
+})                        -- refused: plasmaCell is not a real ammo type
+addVehicle("nightRunner", {
+    label = "Night Runner", class = "muscle",
+    price = 1800, topSpeed = 165, tank = 70, health = 100,
+    special = "Blacked out: built to not be seen",
+})                        -- added live: vehicles are now 3
+showCustomSummary()       -- the end state, counted for you
+
+================================================================================
+FILE: resources/custom/restock_timer.lua
+================================================================================
+-- ============================================================
+-- LESSON 15: THE RESTOCK TIMER
+-- Lesson 14's restock rule needed a human: somebody had to
+-- CALL restockAllVendors(80). Lesson 15 fires it on a clock.
+--
+-- The new ideas:
+--   1. A clock made of ticks: runCity(hours) loops, and
+--      each pass is one game hour. In FiveM this same loop
+--      lives in a thread with a Wait() between passes —
+--      the shape doesn't change, only the waiting does.
+--   2. Demand: the city buys even when you don't. A rate
+--      table (units per hour) drains every shelf a little
+--      each tick. math.min makes sure a shelf never sells
+--      below zero — you can't sell what you don't have.
+--   3. The timer is just a COUNTER. sinceRestock climbs
+--      by 1 each hour; when it reaches RESTOCK_EVERY, the
+--      restock fires BY ITSELF and the counter resets.
+--      Nobody calls it. The clock does.
+--
+-- Carried from Lesson 14, unchanged: the four vendors,
+-- their shelf capacities, and restockAllVendors — which
+-- still tops UP TO the percent, never drains down.
+-- Demand is a fixed rate, not random, so this demo runs
+-- the same every time. Random customers are a TRY IT.
+-- ============================================================
+
+-- The shops (labels only — selling lives in Lesson 14).
+CustomVendors = {
+    glizzysDepot = { label = "Glizzys Depot" },
+    tummyExpress = { label = "Tanaz-tummy Express" },
+    bushidoSupply = { label = "Bushido Supply" },
+    tanazAmmo = { label = "Tanaz Ammo" },
+}
+
+VendorOrder = { "glizzysDepot", "tummyExpress", "bushidoSupply", "tanazAmmo" }
+
+-- Shelf capacity per vendor per item (Lesson 14's numbers).
+VendorCapacity = {
+    glizzysDepot = { fuel = 200, glizzyDog = 20, water = 50 },
+    tummyExpress = { beans = 40, energyDrink = 30 },
+    bushidoSupply = {
+        kevlarVest = 5, ceramicCarrier = 2,
+        bushidoCarbine = 2, harborShotgun = 2,
+        rounds556 = 200, shells12 = 100,
+    },
+    tanazAmmo = {
+        ammo = 1000, pistolAmmo = 500,
+        rounds556 = 250, shells12 = 100,
+    },
+}
+
+-- What each vendor HAS right now. Starts empty, as before.
+VendorStock = {}
+
+-- How much the city buys per hour, per vendor per item.
+-- Gear moves slowly; ammo and fuel move all day.
+Demand = {
+    glizzysDepot = { fuel = 15, glizzyDog = 3, water = 5 },
+    tummyExpress = { beans = 4, energyDrink = 3 },
+    bushidoSupply = {
+        kevlarVest = 1, ceramicCarrier = 0,
+        bushidoCarbine = 0, harborShotgun = 0,
+        rounds556 = 20, shells12 = 5,
+    },
+    tanazAmmo = {
+        ammo = 60, pistolAmmo = 35,
+        rounds556 = 15, shells12 = 6,
+    },
+}
+
+-- The timer's settings. ALL-CAPS = constants: set once,
+-- read everywhere, never changed by the code.
+RESTOCK_EVERY = 4    -- hours between automatic restocks
+RESTOCK_PERCENT = 80 -- Tanner's rule: shelves live at 80%
+
+-- ============================================================
+-- RESTOCK ALL — Lesson 14's function, word for word.
+-- Tops every shelf UP TO the percent of capacity.
+-- ============================================================
+function restockAllVendors(percent)
+    for i = 1, #VendorOrder do
+        local vendorKey = VendorOrder[i]
+        local vendor = CustomVendors[vendorKey]
+        local caps = VendorCapacity[vendorKey]
+        if VendorStock[vendorKey] == nil then
+            VendorStock[vendorKey] = {}
+        end
+        local shelf = VendorStock[vendorKey]
+        for itemKey, cap in pairs(caps) do
+            local target = cap * percent // 100
+            if (shelf[itemKey] or 0) < target then
+                shelf[itemKey] = target
+            end
+        end
+        print(vendor.label .. " stocked to " .. percent .. "%.")
+    end
+end
+
+-- ============================================================
+-- CITY BUYS — one hour of demand across every vendor.
+-- sold = the smaller of (rate, what's actually there):
+-- math.min picks the smaller of two numbers.
+-- ============================================================
+function cityBuys()
+    for i = 1, #VendorOrder do
+        local vendorKey = VendorOrder[i]
+        local shelf = VendorStock[vendorKey]
+        local demand = Demand[vendorKey]
+        if shelf ~= nil and demand ~= nil then
+            for itemKey, rate in pairs(demand) do
+                local onShelf = shelf[itemKey] or 0
+                local sold = math.min(rate, onShelf)
+                shelf[itemKey] = onShelf - sold
+            end
+        end
+    end
+end
+
+-- ============================================================
+-- RUN CITY — the clock. Each loop pass = one game hour:
+-- the city buys, the counter climbs, and when the counter
+-- reaches RESTOCK_EVERY the restock fires on its own.
+-- The print watches three shelves so you can see the saw-
+-- tooth: drain, drain, drain, SNAP back to 80%.
+-- ============================================================
+function runCity(hours)
+    local sinceRestock = 0
+    for hour = 1, hours do
+        cityBuys()
+        sinceRestock = sinceRestock + 1
+        print("Hour " .. hour ..
+              " | Tanaz pistol: " .. VendorStock.tanazAmmo.pistolAmmo ..
+              " | Bushido 5.56: " .. VendorStock.bushidoSupply.rounds556 ..
+              " | Glizzys fuel: " .. VendorStock.glizzysDepot.fuel)
+        if sinceRestock >= RESTOCK_EVERY then
+            print("-- restock truck rolls (auto) --")
+            restockAllVendors(RESTOCK_PERCENT)
+            sinceRestock = 0
+        end
+    end
+end
+
+-- The end state of every shelf, vendor by vendor.
+function showFinalShelves()
+    print("Glizzys Depot: " ..
+          VendorStock.glizzysDepot.fuel .. " fuel, " ..
+          VendorStock.glizzysDepot.glizzyDog .. " dogs, " ..
+          VendorStock.glizzysDepot.water .. " water")
+    print("Tanaz-tummy Express: " ..
+          VendorStock.tummyExpress.beans .. " beans, " ..
+          VendorStock.tummyExpress.energyDrink .. " energy drinks")
+    print("Bushido Supply: " ..
+          VendorStock.bushidoSupply.kevlarVest .. " vests, " ..
+          VendorStock.bushidoSupply.ceramicCarrier .. " carriers, " ..
+          VendorStock.bushidoSupply.bushidoCarbine .. " carbines, " ..
+          VendorStock.bushidoSupply.harborShotgun .. " shotguns, " ..
+          VendorStock.bushidoSupply.rounds556 .. " x 5.56, " ..
+          VendorStock.bushidoSupply.shells12 .. " shells")
+    print("Tanaz Ammo: " ..
+          VendorStock.tanazAmmo.ammo .. " AR, " ..
+          VendorStock.tanazAmmo.pistolAmmo .. " pistol, " ..
+          VendorStock.tanazAmmo.rounds556 .. " x 5.56, " ..
+          VendorStock.tanazAmmo.shells12 .. " shells")
+end
+
+-- ============================================================
+-- TRY IT — watch one full day-shape in 10 hours:
+--   1. Opening stock, by hand — Lesson 14's way.
+--   2. runCity(10): the timer takes over. Restocks fire
+--      after hour 4 and hour 8 with nobody calling them.
+--   3. Final shelves = 80% targets minus 2 hours of sales.
+--
+-- Your turn:
+--   * Set RESTOCK_EVERY to 2. Which hours snap back now?
+--   * Set Tanaz pistolAmmo demand to 0 for an hour —
+--     what happens to its saw-tooth?
+--   * Swap a rate for math.random(0, 50) and run it twice.
+--     Why can't you predict the final shelves any more?
+-- ============================================================
+restockAllVendors(RESTOCK_PERCENT)  -- opening stock, by hand
+runCity(10)                         -- the timer takes over
+showFinalShelves()                  -- where the city leaves it
+
+================================================================================
+FILE: resources/custom/wired_systems.lua
+================================================================================
+-- ============================================================
+-- wired_systems.lua — Lesson 14: wiring custom content in
+-- Built after custom content (13). New file alongside
+-- custom_content.lua, which is NOT modified. Plain Lua.
+--
+-- THE IDEA: a registry nobody reads is just a list.
+-- In this lesson the older systems READ Lesson 13's
+-- registries:
+--   - the shop sells custom armour and firearms
+--   - the importer imports custom vehicles
+--   - vendors stock (and sell) custom ammo
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. A category map: Registries links a category name
+--      ("armour") to its registry table, so ONE buy
+--      function serves armour, firearms, and ammo.
+--   2. Vendor stock is its own table: what a vendor CAN
+--      sell (its sells list) and what it HAS (stock) are
+--      two different questions, checked separately.
+--   3. A vendor sells a category ("ammo") or one specific
+--      key ("rounds556") — either entry on its sells list
+--      opens that door.
+--   4. Prices come from the content itself: gear uses
+--      data.price, ammo uses data.pricePerRound. The buy
+--      function reads whichever slot exists.
+--   5. A stocking rule (Tanner's): every vendor has shelf
+--      CAPACITIES, and restockAllVendors(80) tops every
+--      shelf UP TO 80% of capacity. Fills only — a shelf
+--      above 80% is left alone, never drained down.
+--
+-- This file stands alone: it carries Lesson 13's seed
+-- content in compact form, plus two vendors the wiring
+-- needed — Bushido Supply (gear: no Lesson 13 vendor sold
+-- armour or firearms) and Tanaz Ammo, which carries
+-- ALL ammo: its sells list holds the category "ammo",
+-- and the AmmoCatalog below merges base + custom types.
+-- Starting gold: 6000. The garage starts with the Sedan.
+-- ============================================================
+
+-- Player state
+gold = 6000
+Owned = {}              -- custom gear/ammo you own: key -> count
+Garage = { "Sedan" }    -- car labels, as in Lesson 11
+importFeePercent = 15   -- Lesson 11's fee, unchanged
+
+-- ============================================================
+-- THE REGISTRIES (Lesson 13's content, compact form)
+-- ============================================================
+CustomVendors = {
+    glizzysDepot = {
+        label = "Glizzys Depot", place = "glizzysGas",
+        sells = { "fuel", "glizzyDog", "water" },
+    },
+    tummyExpress = {
+        label = "Tanaz-tummy Express", place = "tummy2",
+        sells = { "beans", "energyDrink" },
+    },
+    bushidoSupply = {
+        label = "Bushido Supply", place = "gunStore",
+        sells = { "armour", "firearms", "ammo" },
+    },
+    tanazAmmo = {
+        label = "Tanaz Ammo", place = "gunStore",
+        sells = { "ammo" },  -- the category: EVERY ammo type
+    },
+}
+
+CustomVehicles = {
+    zipzapGT = {
+        label = "ZipZap GT", price = 3200, topSpeed = 195,
+        tank = 50, health = 100,
+        special = "The ZipZap's big sibling: silent and faster",
+    },
+    tummyTruck = {
+        label = "Tanaz Tummy Truck", price = 1600,
+        topSpeed = 95, tank = 90, health = 120,
+        special = "Food runs pay +25 gold",
+    },
+}
+
+CustomArmour = {
+    kevlarVest = { label = "Ballistic Vest", price = 350, protection = 50 },
+    ceramicCarrier = { label = "Ceramic Plate Carrier", price = 650, protection = 80 },
+}
+
+CustomAmmo = {
+    rounds556 = { label = "5.56 Rounds", pricePerRound = 3 },
+    shells12 = { label = "12 Gauge Shells", pricePerRound = 5 },
+}
+
+CustomFirearms = {
+    bushidoCarbine = {
+        label = "Bushido Carbine", price = 900,
+        ammoType = "rounds556", damage = 34,
+    },
+    harborShotgun = {
+        label = "Harbor Shotgun", price = 700,
+        ammoType = "shells12", damage = 70,
+    },
+}
+
+-- ALL ammo in one catalog: the two base types from
+-- Lesson 1 (with their prices) plus the custom types,
+-- referenced straight from CustomAmmo. "All ammo" is a
+-- data merge — Tanaz Ammo needs no special case.
+AmmoCatalog = {
+    ammo = { label = "AR Rounds", pricePerRound = 2 },
+    pistolAmmo = { label = "Pistol Rounds", pricePerRound = 1 },
+    rounds556 = CustomAmmo.rounds556,
+    shells12 = CustomAmmo.shells12,
+}
+
+-- Category name -> registry. The buy function's phone book.
+Registries = {
+    armour = CustomArmour,
+    firearms = CustomFirearms,
+    ammo = AmmoCatalog,
+}
+
+-- Shelf CAPACITY per vendor per item: the most a shelf
+-- holds. The 80% rule stocks toward these numbers.
+VendorOrder = { "glizzysDepot", "tummyExpress", "bushidoSupply", "tanazAmmo" }
+VendorCapacity = {
+    glizzysDepot = { fuel = 200, glizzyDog = 20, water = 50 },
+    tummyExpress = { beans = 40, energyDrink = 30 },
+    bushidoSupply = {
+        kevlarVest = 5, ceramicCarrier = 2,
+        bushidoCarbine = 2, harborShotgun = 2,
+        rounds556 = 200, shells12 = 100,
+    },
+    tanazAmmo = {
+        ammo = 1000, pistolAmmo = 500,
+        rounds556 = 250, shells12 = 100,
+    },
+}
+
+-- What each vendor actually HAS right now. Shelves start
+-- empty — restockAllVendors(80) fills them in the demo.
+VendorStock = {}
+
+-- ============================================================
+-- VENDOR CHECKS — can this vendor sell that at all?
+-- True if its sells list names the category OR the key.
+-- ============================================================
+local function vendorSells(vendor, category, key)
+    for i = 1, #vendor.sells do
+        if vendor.sells[i] == category or vendor.sells[i] == key then
+            return true
+        end
+    end
+    return false
+end
+
+-- ============================================================
+-- RESTOCK ALL — Tanner's standing rule: every vendor's
+-- shelves topped UP TO the given percent of capacity.
+-- target = capacity * percent // 100 (whole items only).
+-- A shelf already above target is left exactly as is.
+-- ============================================================
+function restockAllVendors(percent)
+    for i = 1, #VendorOrder do
+        local vendorKey = VendorOrder[i]
+        local vendor = CustomVendors[vendorKey]
+        local caps = VendorCapacity[vendorKey]
+        if VendorStock[vendorKey] == nil then
+            VendorStock[vendorKey] = {}
+        end
+        local shelf = VendorStock[vendorKey]
+        for itemKey, cap in pairs(caps) do
+            local target = cap * percent // 100
+            if (shelf[itemKey] or 0) < target then
+                shelf[itemKey] = target
+            end
+        end
+        print(vendor.label .. " stocked to " .. percent .. "%.")
+    end
+end
+
+-- ============================================================
+-- STOCK AMMO — the vendor side of the counter.
+-- Restocking is a system move: shelf count goes up,
+-- but only if the vendor sells that ammo at all.
+-- Looks in the ALL-ammo catalog: base types count too.
+-- ============================================================
+function stockCustomAmmo(vendorKey, ammoKey, amount)
+    local vendor = CustomVendors[vendorKey]
+    local ammo = Registries.ammo[ammoKey]
+    if vendor == nil then
+        print("No such vendor: " .. vendorKey)
+    elseif ammo == nil then
+        print("No such ammo: " .. ammoKey)
+    elseif not vendorSells(vendor, "ammo", ammoKey) then
+        print(vendor.label .. " doesn't stock " .. ammo.label .. ".")
+    else
+        if VendorStock[vendorKey] == nil then
+            VendorStock[vendorKey] = {}
+        end
+        local shelf = VendorStock[vendorKey]
+        shelf[ammoKey] = (shelf[ammoKey] or 0) + amount
+        print(vendor.label .. " stocked +" .. amount .. " " ..
+              ammo.label .. ". Shelf: " .. shelf[ammoKey])
+    end
+end
+
+-- ============================================================
+-- BUY FROM A VENDOR — one function, three categories.
+-- check (vendor? sells it? item? shelf? gold?)
+--   -> move (gold down, shelf down, owned up) -> report
+-- ============================================================
+function buyFromVendor(vendorKey, category, key, amount)
+    local vendor = CustomVendors[vendorKey]
+    local registry = Registries[category]
+    if vendor == nil then
+        print("No such vendor: " .. vendorKey)
+        return
+    elseif registry == nil then
+        print("No shop system sells category: " .. category)
+        return
+    end
+
+    local item = registry[key]
+    if item == nil then
+        print("No custom " .. category .. " called: " .. key)
+    elseif not vendorSells(vendor, category, key) then
+        print(vendor.label .. " doesn't sell " .. category .. ".")
+    else
+        local shelf = VendorStock[vendorKey]
+        local inStock = 0
+        if shelf ~= nil and shelf[key] ~= nil then
+            inStock = shelf[key]
+        end
+        local unitPrice = item.price or item.pricePerRound
+        local cost = unitPrice * amount
+        if inStock < amount then
+            print(vendor.label .. " has " .. inStock .. " x " ..
+                  item.label .. " — not enough.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " x " ..
+                  item.label .. " costs " .. cost .. ".")
+        else
+            gold = gold - cost
+            shelf[key] = inStock - amount
+            Owned[key] = (Owned[key] or 0) + amount
+            print("Bought " .. amount .. " x " .. item.label ..
+                  " for " .. cost .. " gold at " .. vendor.label ..
+                  ". Gold: " .. gold)
+        end
+    end
+end
+
+-- ============================================================
+-- IMPORT A CUSTOM VEHICLE — Lesson 11's importer, reading
+-- the Lesson 13 registry instead of its own catalog.
+-- ============================================================
+local function ownsCarLabel(carLabel)
+    for i = 1, #Garage do
+        if Garage[i] == carLabel then
+            return true
+        end
+    end
+    return false
+end
+
+function importCustomVehicle(vehicleKey)
+    local car = CustomVehicles[vehicleKey]
+    if car == nil then
+        print("The importer can't get a: " .. vehicleKey)
+    elseif ownsCarLabel(car.label) then
+        print("You already own the " .. car.label .. ".")
+    else
+        local fee = car.price * importFeePercent // 100
+        local total = car.price + fee
+        if gold < total then
+            print("Not enough gold: " .. car.label .. " is " ..
+                  car.price .. " + " .. fee .. " fee = " .. total .. ".")
+        else
+            gold = gold - total
+            Garage[#Garage + 1] = car.label
+            print("Imported! " .. car.label .. " for " .. total ..
+                  " gold (" .. fee .. " fee). Gold: " .. gold)
+            print("Special: " .. car.special)
+        end
+    end
+end
+
+-- ============================================================
+-- DISPLAY — the wired world in one look
+-- ============================================================
+function showWiredSummary()
+    print("Gold: " .. gold .. " | Garage: " .. #Garage .. " cars")
+    print("Owned: " .. (Owned.kevlarVest or 0) .. " Ballistic Vest, " ..
+          (Owned.bushidoCarbine or 0) .. " Bushido Carbine, " ..
+          (Owned.rounds556 or 0) .. " x 5.56 Rounds")
+    print("Bushido Supply shelf: " ..
+          VendorStock.bushidoSupply.kevlarVest .. " vests, " ..
+          VendorStock.bushidoSupply.bushidoCarbine .. " carbines, " ..
+          VendorStock.bushidoSupply.rounds556 .. " x 5.56")
+    print("Owned ammo: " .. (Owned.ammo or 0) .. " AR, " ..
+          (Owned.pistolAmmo or 0) .. " pistol, " ..
+          (Owned.shells12 or 0) .. " shells")
+    print("Tanaz Ammo shelf: " ..
+          VendorStock.tanazAmmo.ammo .. " AR, " ..
+          VendorStock.tanazAmmo.pistolAmmo .. " pistol, " ..
+          VendorStock.tanazAmmo.rounds556 .. " x 5.56, " ..
+          VendorStock.tanazAmmo.shells12 .. " shells")
+end
+
+-- ============================================================
+-- TRY IT — restock, buy gear, hit the refusals, import
+-- ============================================================
+restockAllVendors(80)             -- the standing rule: all vendors to 80%
+stockCustomAmmo("glizzysDepot", "rounds556", 50)  -- refused: no ammo there
+stockCustomAmmo("bushidoSupply", "rounds556", 60) -- shelf 160 -> 220
+buyFromVendor("bushidoSupply", "armour", "kevlarVest", 1)     -- 350 -> gold 5650
+buyFromVendor("bushidoSupply", "firearms", "bushidoCarbine", 1) -- 900 -> gold 4750
+buyFromVendor("bushidoSupply", "firearms", "bushidoCarbine", 1) -- refused: shelf empty
+buyFromVendor("bushidoSupply", "ammo", "rounds556", 30)       -- 90 -> gold 4660
+buyFromVendor("tummyExpress", "ammo", "rounds556", 10)        -- refused: food vendor
+importCustomVehicle("zipzapGT")   -- 3200 + 480 fee = 3680 -> gold 980
+importCustomVehicle("tummyTruck") -- refused: 1840 total, you have 980
+importCustomVehicle("zipzapGT")   -- refused: already in the garage
+stockCustomAmmo("tanazAmmo", "pistolAmmo", 50)  -- base ammo too: 400 -> 450
+buyFromVendor("tanazAmmo", "ammo", "pistolAmmo", 20)  -- 20 -> gold 960
+buyFromVendor("tanazAmmo", "ammo", "shells12", 10)    -- 50 -> gold 910
+showWiredSummary()                -- the end state, all wired together
+
+================================================================================
+FILE: resources/inventory/inventory.lua
+================================================================================
+-- ============================================================
+-- inventory.lua — player inventory + shop price list
+-- Built in lessons with Tanner. Plain Lua, no dependencies.
+--
+-- HOW THIS FILE IS ORGANIZED
+--   1. INVENTORY   — one variable per item (the "slots")
+--   2. BUY PRICES  — what the shop charges
+--   3. SELL PRICES — what the shop pays back (~40% of buy)
+--   4. DISPLAY     — showInventory() prints everything
+--
+-- ADDING A NEW ITEM = add 1 line to section 1, 1 line to
+-- section 2, 1 line to section 3, and 1 mention in section 4.
+-- Every transaction snippet (buy / sell / use / combined cart)
+-- works on a new item with no other changes.
+-- ============================================================
+
+playerName = "Tanner"
+
+-- ============================================================
+-- 1. INVENTORY — what the player owns
+-- ============================================================
+gold = 600
+health = 85
+
+-- Medical
+bandages = 3
+medkit = 1
+
+-- Food & drink
+glizzyDog = 2
+waterBottle = 4
+cannedBeans = 2
+energyDrink = 1
+
+-- Weapons & ammo
+ar1Five = 1
+pistol = 1
+ammo = 90          -- AR rounds
+pistolAmmo = 24    -- pistol rounds
+
+-- Tools & gear
+repairKits = 1
+lockpick = 2
+flashlight = 1
+backpack = 1
+fuelCan = 1        -- full; used by the car system
+carKey = 1         -- key to the player's car; not buyable
+
+-- ============================================================
+-- 2. BUY PRICES — what the shop charges
+-- ============================================================
+bandagePrice = 25
+medkitPrice = 120
+
+glizzyDogPrice = 50
+waterBottlePrice = 10
+cannedBeansPrice = 15
+energyDrinkPrice = 20
+
+ar1FivePrice = 500
+pistolPrice = 250
+ammoPrice = 2          -- per round
+pistolAmmoPrice = 1    -- per round
+
+repairKitPrice = 40
+lockpickPrice = 35
+flashlightPrice = 30
+backpackPrice = 150
+fuelCanPrice = 60
+carKeyPrice = 0        -- no price: a key is cut for one car only
+
+-- ============================================================
+-- 3. SELL PRICES — what the shop pays the player
+-- ============================================================
+bandageSellPrice = 10
+medkitSellPrice = 50
+
+glizzyDogSellPrice = 20
+waterBottleSellPrice = 4
+cannedBeansSellPrice = 6
+energyDrinkSellPrice = 8
+
+ar1FiveSellPrice = 200
+pistolSellPrice = 100
+
+repairKitSellPrice = 16
+lockpickSellPrice = 14
+flashlightSellPrice = 12
+backpackSellPrice = 60
+fuelCanSellPrice = 24
+
+-- ============================================================
+-- 4. DISPLAY — print the whole inventory
+-- ============================================================
+function showInventory()
+    print("--- " .. playerName .. "'s Inventory ---")
+    print("Gold: " .. gold .. " | Health: " .. health)
+    print("Bandages: " .. bandages .. " | Medkits: " .. medkit)
+    print("Glizzy dogs: " .. glizzyDog .. " | Water: " .. waterBottle ..
+          " | Beans: " .. cannedBeans .. " | Energy drinks: " .. energyDrink)
+    print("AR-15s: " .. ar1Five .. " | Pistols: " .. pistol ..
+          " | Ammo: " .. ammo .. " | Pistol ammo: " .. pistolAmmo)
+    print("Repair kits: " .. repairKits .. " | Lockpicks: " .. lockpick ..
+          " | Flashlights: " .. flashlight .. " | Backpacks: " .. backpack)
+    print("Fuel cans: " .. fuelCan .. " | Car keys: " .. carKey)
+end
+
+-- Show the starting inventory when the file runs.
+showInventory()
+
+================================================================================
+FILE: resources/inventory/inventory_tables.lua
+================================================================================
+-- ============================================================
+-- inventory_tables.lua — Lesson 10: the inventory, tabled
+-- A new file alongside inventory.lua (Lesson 1), which is
+-- NOT modified. Same data, new shape. Plain Lua, no deps.
+--
+-- WHAT LESSON 10 DOES TO LESSON 1
+-- Lesson 1 stored the inventory as 48 loose variables:
+-- 16 items + 16 buy prices + 13 sell prices + name/gold/
+-- health. Adding an item meant editing 4 places.
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. Three tables hold everything: player, items, prices.
+--      Prices are tables inside the table (nested) — one
+--      slot per item carrying BOTH its prices: {buy=, sell=}
+--   2. ONE buy() and ONE sell() work for EVERY item, via
+--      lookup. A new item = 1 line in items + 1 line in
+--      prices. Zero new code.
+--   3. nil does double duty: an unknown item has no prices
+--      entry (nil), and ammo has no sell price (nil) — two
+--      different refusals from the same check.
+--   4. Dot access for table slots: player.gold, and the
+--      pairs loop prints the whole inventory in 3 lines.
+-- ============================================================
+
+-- The player: name, gold, health in one box
+player = { name = "Tanner", gold = 600, health = 85 }
+
+-- What you own: item name -> count (Lesson 1's exact counts)
+items = {
+    bandages = 3,   medkit = 1,
+    glizzyDog = 2,  waterBottle = 4,  cannedBeans = 2, energyDrink = 1,
+    ar1Five = 1,    pistol = 1,       ammo = 90,       pistolAmmo = 24,
+    repairKits = 1, lockpick = 2,     flashlight = 1,  backpack = 1,
+    fuelCan = 1,    carKey = 1,
+}
+
+-- What the shop charges and pays: item name -> {buy, sell}
+-- No sell slot = the shop won't buy it (ammo, car key).
+-- buy = 0 = not for sale at any price (the car key).
+prices = {
+    bandages = { buy = 25,  sell = 10 },
+    medkit = { buy = 120, sell = 50 },
+    glizzyDog = { buy = 50,  sell = 20 },
+    waterBottle = { buy = 10,  sell = 4 },
+    cannedBeans = { buy = 15,  sell = 6 },
+    energyDrink = { buy = 20,  sell = 8 },
+    ar1Five = { buy = 500, sell = 200 },
+    pistol = { buy = 250, sell = 100 },
+    ammo = { buy = 2 },
+    pistolAmmo = { buy = 1 },
+    repairKits = { buy = 40,  sell = 16 },
+    lockpick = { buy = 35,  sell = 14 },
+    flashlight = { buy = 30,  sell = 12 },
+    backpack = { buy = 150, sell = 60 },
+    fuelCan = { buy = 60,  sell = 24 },
+    carKey = { buy = 0 },
+}
+
+-- ============================================================
+-- BUY — one function, every item
+-- check (known? for sale? gold?) -> move x2 -> report
+-- ============================================================
+function buy(itemName, amount)
+    local p = prices[itemName]
+    if p == nil then
+        print("Unknown item: " .. itemName)
+    elseif p.buy == 0 then
+        print("The " .. itemName .. " is not for sale.")
+    else
+        local cost = amount * p.buy
+        if player.gold < cost then
+            print("Not enough gold: " .. amount .. " x " .. itemName ..
+                  " costs " .. cost .. ".")
+        else
+            player.gold = player.gold - cost
+            items[itemName] = items[itemName] + amount
+            print("Bought " .. amount .. " x " .. itemName .. " for " ..
+                  cost .. " gold. Gold: " .. player.gold)
+        end
+    end
+end
+
+-- ============================================================
+-- SELL — the mirror: check (known? sellable? have enough?)
+-- ============================================================
+function sell(itemName, amount)
+    local p = prices[itemName]
+    if p == nil then
+        print("Unknown item: " .. itemName)
+    elseif p.sell == nil then
+        print("The shop won't buy " .. itemName .. ".")
+    elseif items[itemName] < amount then
+        print("You only have " .. items[itemName] .. " x " .. itemName .. ".")
+    else
+        local earned = amount * p.sell
+        items[itemName] = items[itemName] - amount
+        player.gold = player.gold + earned
+        print("Sold " .. amount .. " x " .. itemName .. " for " ..
+              earned .. " gold. Gold: " .. player.gold)
+    end
+end
+
+-- ============================================================
+-- DISPLAY — the pairs loop walks the whole table.
+-- Note: pairs order is NOT promised — the table doesn't
+-- remember the order you wrote the lines in.
+-- ============================================================
+function showInventory()
+    print("--- " .. player.name .. "'s Inventory ---")
+    print("Gold: " .. player.gold .. " | Health: " .. player.health)
+    for itemName, count in pairs(items) do
+        print(itemName .. ": " .. count)
+    end
+end
+
+-- ============================================================
+-- TRY IT — the Lesson 1 shop, run by two functions
+-- ============================================================
+buy("bandages", 2)     -- 2 x 25 = 50 -> gold 550, bandages 5
+buy("carKey", 1)       -- refused: not for sale
+buy("ar1Five", 1)      -- 500 -> gold 50, ARs 2
+buy("medkit", 1)       -- refused: 120 gold, you have 50
+sell("ar1Five", 1)     -- +200 -> gold 250, ARs back to 1
+sell("ammo", 10)       -- refused: the shop won't buy ammo
+sell("bandages", 99)   -- refused: you only have 5
+buy("rocketLauncher", 1) -- refused: unknown item (nil)
+showInventory()        -- everything, via the loop
+
+================================================================================
+FILE: resources/inventory/transactions.lua
+================================================================================
+-- ============================================================
+-- LUA INVENTORY TRANSACTIONS — worked examples
+-- Every transaction follows the same recipe:
+--   1. CHECK  (enough gold? enough stock?)
+--   2. MOVE   (one slot down, one slot up)
+--   3. REPORT (print what happened)
+-- Run order matters: each snippet builds on the numbers above it.
+-- ============================================================
+
+-- ---------- SETUP: the inventory ----------
+playerName = "Tanner"
+gold = 600
+bandages = 3
+repairKits = 1
+ar1Five = 1
+ammo = 60
+
+-- ---------- SETUP: the shop's price list ----------
+bandagePrice = 25
+repairKitPrice = 40
+ar1FivePrice = 500
+ammoPrice = 2          -- per round
+bandageSellPrice = 10  -- shops buy back cheaper than they sell
+
+-- ---------- NEW TOOL: a function ----------
+-- A function is a saved block of code you can run by name.
+-- Instead of re-typing all the print lines after every trade,
+-- we wrap them once and call showInventory() whenever we want.
+function showInventory()
+    print("--- " .. playerName .. "'s Inventory ---")
+    print("Gold: " .. gold)
+    print("Bandages: " .. bandages)
+    print("Repair kits: " .. repairKits)
+    print("AR-15s: " .. ar1Five)
+    print("Ammo: " .. ammo)
+end
+
+print("=== STARTING INVENTORY ===")
+showInventory()
+
+-- ============================================================
+-- SNIPPET 1 — Buy 1 bandage (25 gold)
+-- ============================================================
+print("\n=== Buy 1 bandage ===")
+if gold >= bandagePrice then
+    gold = gold - bandagePrice
+    bandages = bandages + 1
+    print("Bought a bandage for " .. bandagePrice .. " gold.")
+else
+    print("Not enough gold for a bandage.")
+end
+showInventory()
+-- Result: gold 600 -> 575, bandages 3 -> 4
+
+-- ============================================================
+-- SNIPPET 2 — Buy 1 repair kit (40 gold)
+-- ============================================================
+print("\n=== Buy 1 repair kit ===")
+if gold >= repairKitPrice then
+    gold = gold - repairKitPrice
+    repairKits = repairKits + 1
+    print("Bought a repair kit for " .. repairKitPrice .. " gold.")
+else
+    print("Not enough gold for a repair kit.")
+end
+showInventory()
+-- Result: gold 575 -> 535, repair kits 1 -> 2
+
+-- ============================================================
+-- SNIPPET 3 — Buy in bulk: 30 rounds of ammo (2 gold each)
+-- The new idea: total cost = price x amount
+-- ============================================================
+print("\n=== Buy 30 ammo ===")
+amount = 30
+totalCost = ammoPrice * amount
+if gold >= totalCost then
+    gold = gold - totalCost
+    ammo = ammo + amount
+    print("Bought " .. amount .. " ammo for " .. totalCost .. " gold.")
+else
+    print("Not enough gold. Need " .. totalCost .. ", have " .. gold)
+end
+showInventory()
+-- Result: gold 535 -> 475, ammo 60 -> 90
+
+-- ============================================================
+-- SNIPPET 4 — The big one: buy 1 AR-15 (500 gold)
+-- Watch what happens: at 475 gold this trade REFUSES.
+-- The guard from the lesson, doing its job.
+-- ============================================================
+print("\n=== Buy 1 AR-15 ===")
+if gold >= ar1FivePrice then
+    gold = gold - ar1FivePrice
+    ar1Five = ar1Five + 1
+    print("Bought an AR-15 for " .. ar1FivePrice .. " gold.")
+else
+    print("Not enough gold. Need " .. ar1FivePrice .. ", have " .. gold)
+end
+showInventory()
+-- Result: REFUSED. gold stays 475, AR-15s stay 1
+
+-- ============================================================
+-- SNIPPET 5 — Sell 2 bandages back to the shop (10 gold each)
+-- Selling checks STOCK instead of gold.
+-- ============================================================
+print("\n=== Sell 2 bandages ===")
+amount = 2
+if bandages >= amount then
+    bandages = bandages - amount
+    gold = gold + (bandageSellPrice * amount)
+    print("Sold " .. amount .. " bandages for " .. (bandageSellPrice * amount) .. " gold.")
+else
+    print("Not enough bandages to sell.")
+end
+showInventory()
+-- Result: bandages 4 -> 2, gold 475 -> 495
+
+-- ============================================================
+-- SNIPPET 6 — Use a bandage (heal)
+-- Using checks stock too, and adds an effect (health).
+-- ============================================================
+print("\n=== Use a bandage ===")
+health = 60
+if bandages > 0 then
+    bandages = bandages - 1
+    health = health + 25
+    if health > 100 then health = 100 end  -- health can't pass 100
+    print("Used a bandage. Health now " .. health .. ".")
+else
+    print("No bandages left!")
+end
+showInventory()
+-- Result: bandages 2 -> 1, health 60 -> 85
+
+-- ============================================================
+-- SNIPPET 7 — Use a repair kit
+-- ============================================================
+print("\n=== Use a repair kit ===")
+if repairKits > 0 then
+    repairKits = repairKits - 1
+    print("Used a repair kit.")
+else
+    print("No repair kits left!")
+end
+showInventory()
+-- Result: repair kits 2 -> 1
+
+-- ============================================================
+-- SNIPPET 8 — Player-to-player trade
+-- Tanner buys the AR-15 from another player, "Maya", for 500.
+-- A real trade moves FOUR slots: both sides of both players.
+-- It also needs TWO checks: buyer can pay AND seller has stock.
+-- ============================================================
+print("\n=== Player trade: Tanner buys Maya's AR-15 ===")
+
+-- Maya's inventory (her own separate slots)
+mayaGold = 120
+mayaAr1Five = 1
+
+tradePrice = 500
+
+if gold >= tradePrice and mayaAr1Five > 0 then
+    -- Tanner's side
+    gold = gold - tradePrice
+    ar1Five = ar1Five + 1
+    -- Maya's side
+    mayaGold = mayaGold + tradePrice
+    mayaAr1Five = mayaAr1Five - 1
+    print("Trade done! Tanner paid Maya " .. tradePrice .. " gold for an AR-15.")
+elseif gold < tradePrice then
+    print("Trade refused: Tanner can't cover " .. tradePrice .. " gold.")
+else
+    print("Trade refused: Maya has no AR-15 to sell.")
+end
+
+print("Tanner — Gold: " .. gold .. " | AR-15s: " .. ar1Five)
+print("Maya   — Gold: " .. mayaGold .. " | AR-15s: " .. mayaAr1Five)
+-- Tanner has 495 gold at this point (see snippets above),
+-- so this one REFUSES too — by 5 gold. Sell one more bandage
+-- (Snippet 5) first and it goes through: that's game economy.
+
+print("\n=== FINAL INVENTORY ===")
+showInventory()
+
+================================================================================
+FILE: resources/jobs/jobs.lua
+================================================================================
+-- ============================================================
+-- jobs.lua — Lesson 3: jobs
+-- Built after inventory.lua (Lesson 1) and cars.lua (Lesson 2).
+-- Plain Lua, no game-engine functions, no dependencies.
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. Earning: gold moves the OTHER way (gold = gold + pay).
+--      Same recipe as always: check -> move -> report.
+--   2. Choosing by name: currentJob holds a word ("mechanic"),
+--      and an if / elseif / else chain sets each job's pay.
+--   3. Systems connect: the taxi and delivery jobs need the car
+--      key from the inventory — no key, no job.
+--
+-- This file stands alone so you can run it by itself. It
+-- reuses two things from inventory.lua with the same starting
+-- values: gold = 600, carKey = 1.
+-- ============================================================
+
+-- From inventory.lua
+gold = 600
+carKey = 1          -- the key cut for YOUR car
+
+-- The job: one slot per fact, same as the car
+currentJob = "none" -- "none", "mechanic", "taxi", or "delivery"
+jobPay = 0          -- gold per shift; set by getJob()
+shiftsWorked = 0
+
+-- ============================================================
+-- GET A JOB — the elseif chain picks the pay (or refuses)
+-- ============================================================
+function getJob(jobName)
+    if jobName == "mechanic" then
+        currentJob = "mechanic"
+        jobPay = 80
+        print("You're hired: mechanic, " .. jobPay .. " gold per shift.")
+    elseif jobName == "taxi" then
+        if carKey < 1 then
+            print("Taxi drivers need their own car. No key, no job.")
+        else
+            currentJob = "taxi"
+            jobPay = 40
+            print("You're hired: taxi driver, " .. jobPay .. " gold per shift.")
+        end
+    elseif jobName == "delivery" then
+        if carKey < 1 then
+            print("Delivery drivers need their own car. No key, no job.")
+        else
+            currentJob = "delivery"
+            jobPay = 100
+            print("You're hired: delivery driver, " .. jobPay .. " gold per shift.")
+        end
+    else
+        print("No such job: " .. jobName)
+    end
+end
+
+-- ============================================================
+-- WORK A SHIFT — the shop recipe, run backwards
+-- check (have a job?) -> move (gold goes UP) -> report
+-- ============================================================
+function workShift()
+    if currentJob == "none" then
+        print("You don't have a job. Get hired first.")
+    else
+        gold = gold + jobPay
+        shiftsWorked = shiftsWorked + 1
+        print("Shift done: +" .. jobPay .. " gold. Gold: " .. gold ..
+              " | Shifts worked: " .. shiftsWorked)
+    end
+end
+
+-- ============================================================
+-- QUIT — back to no job, no pay
+-- ============================================================
+function quitJob()
+    currentJob = "none"
+    jobPay = 0
+    print("You quit. Currently unemployed.")
+end
+
+-- ============================================================
+-- DISPLAY — print the job state
+-- ============================================================
+function showJob()
+    print("Job: " .. currentJob .. " | Pay per shift: " .. jobPay ..
+          " | Shifts worked: " .. shiftsWorked .. " | Gold: " .. gold)
+end
+
+-- ============================================================
+-- TRY IT — get hired, work, quit, switch jobs
+-- ============================================================
+showJob()            -- none, gold 600
+getJob("taxi")       -- needs the car key (have it) -> hired, 40/shift
+workShift()          -- gold 640
+workShift()          -- gold 680
+quitJob()            -- unemployed
+workShift()          -- refused: no job
+getJob("mechanic")   -- hired, 80/shift — no car needed
+workShift()          -- gold 760
+getJob("delivery")   -- switch jobs: 100/shift, needs the key too
+workShift()          -- gold 860
+showJob()            -- the end state, all in one place
+
+================================================================================
+FILE: resources/jobs/shifts.lua
+================================================================================
+-- ============================================================
+-- shifts.lua — Lesson 12: the car you're in pays you
+-- Built after jobs (3) and imports (11). New file alongside
+-- jobs.lua, which is NOT modified. Plain Lua, no deps.
+--
+-- THE IDEA: Lesson 11's catalog promised "taxi shifts pay
+-- +20 in the cab." Promises are just numbers until a system
+-- READS them. Here, workShift() reads your current car and
+-- the bonus goes live.
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. Jobs become a table too (Lesson 10's pattern applied
+--      to Lesson 3): pay, key requirement, the specialized
+--      car, and its bonus — all data, one place to change.
+--   2. A bonus is a PAIRING: each job names its car. The
+--      bonus pays only when currentCarKey matches it —
+--      the cab boosts taxi, not delivery.
+--   3. Pay is computed at shift time: pay = base + bonus,
+--      and a missing bonus slot reads as nil, so
+--      `job.bonus or 0` defaults it to 0.
+--   4. Systems reading each other: jobs reads the garage
+--      (Lesson 11) and the key (Lesson 1) without copying
+--      either — currentCarKey is the bridge.
+--
+-- Starting values: gold 700 (Lesson 11's end), carKey 1
+-- (Lesson 1), garage = the Sedan, Taxi Cab, Delivery Van.
+-- Job pays are Lesson 3's, as Tanner set them: 80/40/100.
+-- ============================================================
+
+gold = 700
+carKey = 1
+
+-- The jobs: name -> { pay, needsKey, car, bonus }
+jobs = {
+    mechanic = { pay = 80 },
+    taxi     = { pay = 40,  needsKey = true, car = "taxiCab",     bonus = 20 },
+    delivery = { pay = 100, needsKey = true, car = "deliveryVan", bonus = 30 },
+}
+
+-- The garage (Lesson 11): keys you own, and their names
+garageKeys = { "sedan", "taxiCab", "deliveryVan" }
+carNames = {
+    sedan = "Sedan", taxiCab = "Taxi Cab",
+    deliveryVan = "Delivery Van", armoredSUV = "Armored SUV",
+    zipzap = "ZipZap",
+}
+currentCarKey = "sedan"
+
+-- Your job state
+currentJob = "none"
+shiftsWorked = 0
+
+-- ============================================================
+-- SET CAR — Lesson 11's swap, key-based
+-- ============================================================
+function setCar(carKeyName)
+    local owned = false
+    for i = 1, #garageKeys do
+        if garageKeys[i] == carKeyName then owned = true end
+    end
+    if carNames[carKeyName] == nil then
+        print("No such car: " .. carKeyName)
+    elseif not owned then
+        print("You don't own the " .. carNames[carKeyName] .. ".")
+    else
+        currentCarKey = carKeyName
+        print("You're in the " .. carNames[carKeyName] .. ".")
+    end
+end
+
+-- ============================================================
+-- GET A JOB — lookup instead of the elseif chain
+-- ============================================================
+function getJob(jobName)
+    local job = jobs[jobName]
+    if job == nil then
+        print("No such job: " .. jobName)
+    elseif job.needsKey and carKey < 1 then
+        print("That job needs a car. No key, no job.")
+    else
+        currentJob = jobName
+        print("You're hired: " .. jobName .. ", " .. job.pay ..
+              " gold per shift.")
+    end
+end
+
+-- ============================================================
+-- WORK A SHIFT — base pay, plus the pairing bonus
+-- ============================================================
+function workShift()
+    if currentJob == "none" then
+        print("You don't have a job. Get hired first.")
+    else
+        local job = jobs[currentJob]
+        local bonus = 0
+        if job.car == currentCarKey then
+            bonus = job.bonus or 0
+        end
+        local pay = job.pay + bonus
+        gold = gold + pay
+        shiftsWorked = shiftsWorked + 1
+        if bonus > 0 then
+            print("Shift done: +" .. pay .. " gold (" .. job.pay ..
+                  " base + " .. bonus .. " " ..
+                  carNames[currentCarKey] .. " bonus). Gold: " .. gold)
+        else
+            print("Shift done: +" .. pay .. " gold. Gold: " .. gold)
+        end
+    end
+end
+
+-- ============================================================
+-- QUIT + DISPLAY
+-- ============================================================
+function quitJob()
+    currentJob = "none"
+    print("You quit. Currently unemployed.")
+end
+
+function showStatus()
+    print("Job: " .. currentJob .. " | Car: " ..
+          carNames[currentCarKey] .. " | Shifts worked: " ..
+          shiftsWorked .. " | Gold: " .. gold)
+end
+
+-- ============================================================
+-- TRY IT — same job, different car, different pay
+-- ============================================================
+showStatus()          -- no job, in the Sedan, gold 700
+getJob("taxi")        -- hired at 40
+workShift()           -- Sedan: no bonus -> +40, gold 740
+setCar("taxiCab")     -- climb into the cab
+workShift()           -- pairing! +60 (40 + 20), gold 800
+getJob("delivery")    -- hired at 100
+workShift()           -- cab doesn't help delivery: +100, gold 900
+setCar("deliveryVan") -- the right tool for the job
+workShift()           -- pairing! +130 (100 + 30), gold 1030
+getJob("mechanic")    -- hired at 80, no car pairing exists
+workShift()           -- +80, gold 1110
+showStatus()          -- the end state, all in one place
+
+================================================================================
+FILE: resources/maps/chains.lua
+================================================================================
+-- ============================================================
+-- chains.lua — Lesson 9: tables + vendor chains
+-- Built after inventory (1), cars (2), jobs (3), weapons (4),
+-- vendors (5), repairs (6), maps (7), needs (8).
+-- Plain Lua, no game-engine functions, no dependencies.
+--
+-- THE PROBLEM: Tanner adds two chains — Glizzys-2-Go with
+-- 8 locations and Tanaz-tummy with 4. Twelve new places
+-- would mean twelve more elseif branches in travelTo.
+-- Too many. Time for the big one:
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. A TABLE is a box of labeled slots: one variable,
+--      `locations`, holds the whole map. Each place is its
+--      own little table: { name=..., x=..., y=..., vendor=... }
+--   2. Lookup replaces the chain: locations[placeName]
+--      finds a place by name. A miss gives nil — Lua's word
+--      for "nothing there" — and nil IS the error check.
+--   3. Places carry a vendor TAG: eight Glizzys-2-Go stores
+--      share one tag, one menu, one stock pool. (Real
+--      servers track stock per store; one pool per chain
+--      keeps this lesson readable.)
+--   4. Menus differ by chain: Glizzys sells fuel + dogs +
+--      water, 2-Go sells dogs + water (no pumps!),
+--      Tanaz-tummy sells beans + energy drinks.
+--
+-- Prices are the Lesson 1 list: dog 50, water 10,
+-- beans 15, energy drink 20, fuel 2 per unit.
+-- ============================================================
+
+-- Your state
+gold = 200              -- payday from Lesson 3 shifts
+carFuel = 60
+carHealth = 100
+glizzyDog = 1           -- your pack
+water = 3
+beans = 0
+energyDrink = 0
+fuelPrice = 2
+
+-- Chain stock pools (one shelf count per chain)
+gasDogs = 8             -- Glizzys Gas warmer
+gasWater = 24           -- Glizzys Gas cooler
+twoGoDogs = 12          -- Glizzys-2-Go, all 8 stores
+twoGoWater = 30
+tummyBeans = 15         -- Tanaz-tummy, all 4 stores
+tummyDrinks = 10
+
+-- ============================================================
+-- THE MAP — one table, sixteen places
+-- ============================================================
+locations = {
+    home         = { name = "Home",                    x = 0,  y = 0,  vendor = "none" },
+    gunStore     = { name = "Gun Store",               x = 3,  y = 4,  vendor = "gunStore" },
+    mechanicShop = { name = "Mechanic Shop",           x = 6,  y = 8,  vendor = "mechanicShop" },
+    glizzysGas   = { name = "Glizzys Gas",             x = 6,  y = 0,  vendor = "glizzysGas" },
+
+    g2g1 = { name = "Glizzys-2-Go (Westside)",  x = -6, y = 2,  vendor = "glizzys2go" },
+    g2g2 = { name = "Glizzys-2-Go (North)",     x = 0,  y = 10, vendor = "glizzys2go" },
+    g2g3 = { name = "Glizzys-2-Go (Airport)",   x = 12, y = 10, vendor = "glizzys2go" },
+    g2g4 = { name = "Glizzys-2-Go (South)",     x = 4,  y = -6, vendor = "glizzys2go" },
+    g2g5 = { name = "Glizzys-2-Go (East)",      x = 14, y = 2,  vendor = "glizzys2go" },
+    g2g6 = { name = "Glizzys-2-Go (Downtown)",  x = 2,  y = 6,  vendor = "glizzys2go" },
+    g2g7 = { name = "Glizzys-2-Go (Riverside)", x = -3, y = -5, vendor = "glizzys2go" },
+    g2g8 = { name = "Glizzys-2-Go (Highway)",   x = 10, y = 14, vendor = "glizzys2go" },
+
+    tummy1 = { name = "Tanaz-tummy (Original)", x = 1,  y = 3,  vendor = "tanaz" },
+    tummy2 = { name = "Tanaz-tummy (Mall)",     x = 8,  y = 5,  vendor = "tanaz" },
+    tummy3 = { name = "Tanaz-tummy (Campus)",   x = -4, y = 8,  vendor = "tanaz" },
+    tummy4 = { name = "Tanaz-tummy (Harbor)",   x = 12, y = -3, vendor = "tanaz" },
+}
+
+-- Where you are
+currentLocation = "home"
+posX = 0
+posY = 0
+
+-- ============================================================
+-- TRAVEL — the table version. No elseif chain: one lookup.
+-- ============================================================
+function travelTo(placeName)
+    local place = locations[placeName]
+    if place == nil then
+        print("No such place: " .. placeName)
+        return
+    end
+    if placeName == currentLocation then
+        print("You're already at " .. place.name .. ".")
+        return
+    end
+    local dx = place.x - posX
+    local dy = place.y - posY
+    local distance = math.sqrt(dx ^ 2 + dy ^ 2)
+    distance = math.floor(distance * 10 + 0.5) / 10  -- round to 1 decimal
+    if carFuel < distance then
+        print("Not enough fuel: " .. place.name .. " is " ..
+              distance .. " away, " .. carFuel .. " in the tank.")
+    else
+        carFuel = carFuel - distance
+        posX, posY = place.x, place.y
+        currentLocation = placeName
+        print("Drove to " .. place.name .. ". Fuel left: " .. carFuel)
+    end
+end
+
+-- ============================================================
+-- BUY FUEL — only where the vendor tag says glizzysGas
+-- ============================================================
+function buyFuel(amount)
+    local place = locations[currentLocation]
+    if place.vendor ~= "glizzysGas" then
+        print("No pumps here. Fuel is sold at Glizzys Gas.")
+    else
+        local cost = amount * fuelPrice
+        if carFuel + amount > 100 then
+            print("That would overfill the tank — space for " ..
+                  (100 - carFuel) .. ".")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " fuel costs " ..
+                  cost .. ".")
+        else
+            gold = gold - cost
+            carFuel = carFuel + amount
+            print("Filled " .. amount .. " fuel for " .. cost ..
+                  " gold. Fuel: " .. carFuel .. " | Gold: " .. gold)
+        end
+    end
+end
+
+-- ============================================================
+-- BUY A SNACK — the menu depends on the vendor tag
+-- glizzysGas / glizzys2go: dogs + water
+-- tanaz: beans + energy drinks
+-- anywhere else: no snacks
+-- ============================================================
+function buySnack(kind, amount)
+    local place = locations[currentLocation]
+    local vendor = place.vendor
+
+    if kind == "glizzyDog" or kind == "water" then
+        if vendor ~= "glizzysGas" and vendor ~= "glizzys2go" then
+            print(place.name .. " doesn't sell " .. kind .. ".")
+            return
+        end
+    elseif kind == "beans" or kind == "energyDrink" then
+        if vendor ~= "tanaz" then
+            print(place.name .. " doesn't sell " .. kind .. ".")
+            return
+        end
+    else
+        print("No vendor here sells: " .. kind)
+        return
+    end
+
+    -- The right shelf: which chain are you standing in?
+    if kind == "glizzyDog" then
+        local cost = amount * 50
+        if vendor == "glizzysGas" and gasDogs < amount then
+            print("The warmer only has " .. gasDogs .. " dogs left.")
+        elseif vendor == "glizzys2go" and twoGoDogs < amount then
+            print("The chain only has " .. twoGoDogs .. " dogs left.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " dog(s) cost " .. cost .. ".")
+        else
+            gold = gold - cost
+            glizzyDog = glizzyDog + amount
+            if vendor == "glizzysGas" then gasDogs = gasDogs - amount
+            else twoGoDogs = twoGoDogs - amount end
+            print("Bought " .. amount .. " glizzy dog(s) for " .. cost ..
+                  " gold. Dogs in pack: " .. glizzyDog .. " | Gold: " .. gold)
+        end
+    elseif kind == "water" then
+        local cost = amount * 10
+        if vendor == "glizzysGas" and gasWater < amount then
+            print("The cooler only has " .. gasWater .. " bottles left.")
+        elseif vendor == "glizzys2go" and twoGoWater < amount then
+            print("The chain only has " .. twoGoWater .. " bottles left.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " water cost " .. cost .. ".")
+        else
+            gold = gold - cost
+            water = water + amount
+            if vendor == "glizzysGas" then gasWater = gasWater - amount
+            else twoGoWater = twoGoWater - amount end
+            print("Bought " .. amount .. " water for " .. cost ..
+                  " gold. Water in pack: " .. water .. " | Gold: " .. gold)
+        end
+    elseif kind == "beans" then
+        local cost = amount * 15
+        if tummyBeans < amount then
+            print("Tanaz-tummy only has " .. tummyBeans .. " beans left.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " beans cost " .. cost .. ".")
+        else
+            gold = gold - cost
+            beans = beans + amount
+            tummyBeans = tummyBeans - amount
+            print("Bought " .. amount .. " beans for " .. cost ..
+                  " gold. Beans in pack: " .. beans .. " | Gold: " .. gold)
+        end
+    elseif kind == "energyDrink" then
+        local cost = amount * 20
+        if tummyDrinks < amount then
+            print("Tanaz-tummy only has " .. tummyDrinks .. " energy drinks left.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " energy drinks cost " .. cost .. ".")
+        else
+            gold = gold - cost
+            energyDrink = energyDrink + amount
+            tummyDrinks = tummyDrinks - amount
+            print("Bought " .. amount .. " energy drink(s) for " .. cost ..
+                  " gold. Energy drinks in pack: " .. energyDrink ..
+                  " | Gold: " .. gold)
+        end
+    end
+end
+
+-- ============================================================
+-- DISPLAY — where you are in the bigger world
+-- ============================================================
+function whereAmI()
+    local place = locations[currentLocation]
+    print("You are at " .. place.name ..
+          " (" .. posX .. ", " .. posY .. ")" ..
+          " | Fuel: " .. carFuel .. " | Gold: " .. gold ..
+          " | Pack: " .. glizzyDog .. " dogs, " .. water ..
+          " water, " .. beans .. " beans, " .. energyDrink ..
+          " energy drinks")
+end
+
+-- ============================================================
+-- TRY IT — one chain feeds you, the other refuses politely
+-- ============================================================
+whereAmI()                  -- home, gold 200
+travelTo("tummy1")          -- the original Tanaz-tummy
+buySnack("beans", 2)        -- 2 x 15 = 30 -> gold 170, beans 2
+buySnack("glizzyDog", 1)    -- refused: wrong chain's menu
+travelTo("g2g5")            -- Glizzys-2-Go (East)
+buySnack("glizzyDog", 1)    -- 50 -> gold 120, dogs 2
+buyFuel(10)                 -- refused: 2-Go has no pumps
+travelTo("nowhere")         -- refused: nil — no such place
+travelTo("glizzysGas")      -- the one true pump
+buyFuel(10)                 -- 10 x 2 = 20 -> gold 100, tank topped up
+whereAmI()                  -- the end state, all in one place
+
+================================================================================
+FILE: resources/maps/maps.lua
+================================================================================
+-- ============================================================
+-- maps.lua — Lesson 7: maps + locations
+-- Built after inventory (1), cars (2), jobs (3), weapons (4),
+-- vendors (5), repairs (6). Plain Lua, no dependencies.
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. A place is slots too: a name plus coordinates (x, y).
+--      GTA really uses x, y, z — z is height; we start with 2.
+--   2. Distance comes from coordinates: the ^ sign raises to
+--      a power, math.sqrt takes the square root. Fuel cost
+--      for a trip = the distance.
+--   3. Location gates the other systems: a vendor only opens
+--      when you're standing at its place. Travel first,
+--      then shop — Lessons 5 and 6 click into the map.
+--   4. A fuel vendor: Glizzys Gas (added by Tanner) sells
+--      fuel by the unit — and the tank cap from Lesson 2
+--      turns into a check: no overfilling.
+--   5. One stop, two refuels: Glizzys Gas also stocks food
+--      and water, so the same counter tops up the CAR
+--      (buyFuel) and the DRIVER (buySnack, Lesson 8's pack).
+--
+-- This file stands alone so you can run it by itself.
+-- Starting values: the Sedan from Lesson 2, fuel 40,
+-- carHealth 100 (freshly repaired in Lesson 6), gold 70
+-- (what Lesson 6 left in your pocket), and your pack from
+-- the end of Lesson 8: 1 glizzy dog, 3 water.
+-- ============================================================
+
+-- Your wallet
+gold = 70
+
+-- Your pack (from needs.lua, Lesson 8's end state)
+glizzyDog = 1
+water = 3
+
+-- Glizzys Gas snack shelf + Lesson 1 price list
+gasDogs = 8             -- dogs rotating on the warmer
+gasWater = 24           -- bottles in the cooler
+glizzyDogPrice = 50     -- from inventory.lua
+waterPrice = 10         -- from inventory.lua (waterBottlePrice)
+
+-- The car (from cars.lua + repairs.lua)
+carModel = "Sedan"
+carFuel = 40
+carHealth = 100
+
+-- Where you are: a name, plus your coordinates
+currentLocation = "home"
+posX = 0
+posY = 0
+
+-- Glizzys Gas: fuel price per unit
+fuelPrice = 2
+
+-- The places (name -> x, y). Clean distances on purpose:
+-- home (0,0) -> gunStore (3,4) = 5, gunStore -> mechanic (6,8) = 5,
+-- mechanic -> home = 10. Glizzys Gas (6,0): 6 from home,
+-- 5 from the gun store, 8 from the mechanic. 3-4-5 triangles.
+-- ============================================================
+-- TRAVEL — check (already there? fuel?) -> move -> report
+-- ============================================================
+function travelTo(placeName)
+    local targetX, targetY
+
+    if placeName == "home" then
+        targetX, targetY = 0, 0
+    elseif placeName == "gunStore" then
+        targetX, targetY = 3, 4
+    elseif placeName == "mechanicShop" then
+        targetX, targetY = 6, 8
+    elseif placeName == "glizzysGas" then
+        targetX, targetY = 6, 0
+    else
+        print("No such place: " .. placeName)
+        return
+    end
+
+    if placeName == currentLocation then
+        print("You're already at " .. placeName .. ".")
+        return
+    end
+
+    local dx = targetX - posX
+    local dy = targetY - posY
+    local distance = math.sqrt(dx ^ 2 + dy ^ 2)
+
+    if carFuel < distance then
+        print("Not enough fuel: " .. distance .. " away, " ..
+              carFuel .. " in the tank.")
+    else
+        carFuel = carFuel - distance
+        posX, posY = targetX, targetY
+        currentLocation = placeName
+        print("Drove to " .. placeName .. " (" .. distance ..
+              " away). Fuel left: " .. carFuel)
+    end
+end
+
+-- ============================================================
+-- VISIT A VENDOR — Lesson 5's door, now locked to the map
+-- ============================================================
+function visitVendor(vendorName)
+    if vendorName == "gunStore" and currentLocation == "gunStore" then
+        print("You walk into the gun store.")
+    elseif vendorName == "mechanicShop" and currentLocation == "mechanicShop" then
+        print("You roll into the mechanic shop.")
+    elseif vendorName == "glizzysGas" and currentLocation == "glizzysGas" then
+        print("You pull in at Glizzys Gas.")
+    elseif vendorName == "gunStore" or vendorName == "mechanicShop"
+        or vendorName == "glizzysGas" then
+        print("The " .. vendorName .. " isn't here — travel to it first.")
+    else
+        print("No such vendor: " .. vendorName)
+    end
+end
+
+-- ============================================================
+-- BUY FUEL — only at Glizzys Gas, and never past a full tank
+-- check (there? tank space? gold?) -> move x2 -> report
+-- ============================================================
+function buyFuel(amount)
+    if currentLocation ~= "glizzysGas" then
+        print("Fuel is sold at Glizzys Gas. You're not there.")
+    else
+        local cost = amount * fuelPrice
+        if carFuel + amount > 100 then
+            print("That would overfill the tank — space for " ..
+                  (100 - carFuel) .. ".")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " fuel costs " ..
+                  cost .. ".")
+        else
+            gold = gold - cost
+            carFuel = carFuel + amount
+            print("Filled " .. amount .. " fuel for " .. cost ..
+                  " gold. Fuel: " .. carFuel .. " | Gold: " .. gold)
+        end
+    end
+end
+
+-- ============================================================
+-- BUY A SNACK — the second counter at Glizzys Gas
+-- Same recipe as buyFuel: check (there? shelf? gold?),
+-- then gold down, pack up, shelf down.
+-- ============================================================
+function buySnack(kind, amount)
+    if currentLocation ~= "glizzysGas" then
+        print("Snacks are sold at Glizzys Gas. You're not there.")
+    elseif kind == "glizzyDog" then
+        local cost = amount * glizzyDogPrice
+        if gasDogs < amount then
+            print("The warmer only has " .. gasDogs .. " dogs left.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " dog(s) cost " ..
+                  cost .. ".")
+        else
+            gold = gold - cost
+            glizzyDog = glizzyDog + amount
+            gasDogs = gasDogs - amount
+            print("Bought " .. amount .. " glizzy dog(s) for " .. cost ..
+                  " gold. Dogs in pack: " .. glizzyDog ..
+                  " | Gold: " .. gold)
+        end
+    elseif kind == "water" then
+        local cost = amount * waterPrice
+        if gasWater < amount then
+            print("The cooler only has " .. gasWater .. " bottles left.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " water cost " ..
+                  cost .. ".")
+        else
+            gold = gold - cost
+            water = water + amount
+            gasWater = gasWater - amount
+            print("Bought " .. amount .. " water for " .. cost ..
+                  " gold. Water in pack: " .. water ..
+                  " | Gold: " .. gold)
+        end
+    else
+        print("Glizzys Gas doesn't sell: " .. kind)
+    end
+end
+
+-- ============================================================
+-- DISPLAY — where you are, and the map
+-- ============================================================
+function whereAmI()
+    print("You are at " .. currentLocation ..
+          " (" .. posX .. ", " .. posY .. ")" ..
+          " | Car: " .. carModel .. " | Fuel: " .. carFuel ..
+          " | Health: " .. carHealth .. " | Gold: " .. gold ..
+          " | Pack: " .. glizzyDog .. " dogs, " .. water .. " water")
+end
+
+function showMap()
+    print("Map: home (0, 0) | gunStore (3, 4) | mechanicShop (6, 8) | Glizzys Gas (6, 0)")
+end
+
+-- ============================================================
+-- TRY IT — the map locks the vendors until you travel,
+-- then Glizzys Gas sells you the fuel to get home
+-- ============================================================
+whereAmI()                  -- home, fuel 40, gold 70
+visitVendor("gunStore")     -- refused: it's not here
+travelTo("gunStore")        -- 5 away -> fuel 35
+visitVendor("gunStore")     -- works: you're standing there
+travelTo("mechanicShop")    -- 5 away -> fuel 30
+visitVendor("mechanicShop") -- works
+travelTo("mechanicShop")    -- refused: already there
+travelTo("home")            -- 10 away -> fuel 20
+travelTo("glizzysGas")      -- 6 away -> fuel 14
+visitVendor("glizzysGas")   -- you pull in at Glizzys Gas
+buySnack("glizzyDog", 1)    -- 50 gold -> dogs 2, gold 20
+buySnack("water", 1)        -- 10 gold -> water 4, gold 10
+buyFuel(10)                 -- refused: costs 20, you have 10
+buyFuel(5)                  -- 5 x 2 = 10 gold -> fuel 19, gold 0
+travelTo("home")            -- 6 away -> fuel 13
+whereAmI()                  -- broke, fueled, fed: the end state
+
+================================================================================
+FILE: resources/needs/needs.lua
+================================================================================
+-- ============================================================
+-- needs.lua — Lesson 8: health, hunger + thirst
+-- Built after inventory (1), cars (2), jobs (3), weapons (4),
+-- vendors (5), repairs (6), maps (7). Plain Lua, no deps.
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. Vitals: numbers that describe YOU — health, hunger,
+--      thirst — the same slot idea as carHealth, on a person.
+--   2. Drain: time pushes back. Playing costs hunger and
+--      thirst whether you eat or not.
+--   3. Clamp BOTH ends: stats cap at 100 (Lesson 6) AND
+--      floor at 0. Nothing goes negative, nothing overflows.
+--   4. Systems chain: an empty stat bills the next one —
+--      hunger or thirst at 0 starts taxing your health.
+--
+-- This file stands alone so you can run it by itself.
+-- Starting values come from Lesson 1: health 85, and the
+-- food in your pack — glizzyDog 2, beans 2, water 4,
+-- energyDrink 1.
+-- ============================================================
+
+-- Your vitals: 100 = full, 0 = empty (health: 0 = dead)
+health = 85         -- from inventory.lua
+hunger = 45         -- you start peckish
+thirst = 35         -- and thirsty
+
+-- Your food and drink (from inventory.lua)
+glizzyDog = 2
+beans = 2
+water = 4
+energyDrink = 1
+
+-- ============================================================
+-- EAT — spend a food item, hunger goes up, capped at 100
+-- ============================================================
+function eat(foodName)
+    if foodName == "glizzyDog" then
+        if glizzyDog < 1 then
+            print("No glizzy dogs left.")
+        else
+            glizzyDog = glizzyDog - 1
+            hunger = hunger + 40
+            if hunger > 100 then hunger = 100 end
+            print("Ate a glizzy dog. Hunger: " .. hunger ..
+                  " | Dogs left: " .. glizzyDog)
+        end
+    elseif foodName == "beans" then
+        if beans < 1 then
+            print("No beans left.")
+        else
+            beans = beans - 1
+            hunger = hunger + 25
+            if hunger > 100 then hunger = 100 end
+            print("Ate some beans. Hunger: " .. hunger ..
+                  " | Beans left: " .. beans)
+        end
+    else
+        print("You can't eat: " .. foodName)
+    end
+end
+
+-- ============================================================
+-- DRINK — the same recipe, pointed at thirst
+-- ============================================================
+function drink(drinkName)
+    if drinkName == "water" then
+        if water < 1 then
+            print("No water left.")
+        else
+            water = water - 1
+            thirst = thirst + 50
+            if thirst > 100 then thirst = 100 end
+            print("Drank water. Thirst: " .. thirst ..
+                  " | Water left: " .. water)
+        end
+    elseif drinkName == "energyDrink" then
+        if energyDrink < 1 then
+            print("No energy drinks left.")
+        else
+            energyDrink = energyDrink - 1
+            thirst = thirst + 30
+            if thirst > 100 then thirst = 100 end
+            print("Drank an energy drink. Thirst: " .. thirst ..
+                  " | Energy drinks left: " .. energyDrink)
+        end
+    else
+        print("You can't drink: " .. drinkName)
+    end
+end
+
+-- ============================================================
+-- PLAY — time passes, vitals drain, empties bill your health
+-- Hunger -10/hour, thirst -15/hour (you dry out faster)
+-- ============================================================
+function play(hours)
+    hunger = hunger - (hours * 10)
+    thirst = thirst - (hours * 15)
+    if hunger < 0 then hunger = 0 end
+    if thirst < 0 then thirst = 0 end
+    print(hours .. " hours pass. Hunger: " .. hunger ..
+          " | Thirst: " .. thirst)
+    if hunger == 0 then
+        health = health - 5
+        print("You're starving — health drops to " .. health ..
+              ". Eat something.")
+    end
+    if thirst == 0 then
+        health = health - 5
+        print("You're dehydrated — health drops to " .. health ..
+              ". Drink something.")
+    end
+end
+
+-- ============================================================
+-- DISPLAY — your vitals and your pack, in one place
+-- ============================================================
+function showStatus()
+    print("Health: " .. health .. " | Hunger: " .. hunger ..
+          " | Thirst: " .. thirst ..
+          " | Pack: " .. glizzyDog .. " dogs, " .. beans ..
+          " beans, " .. water .. " water, " .. energyDrink ..
+          " energy drinks")
+end
+
+-- ============================================================
+-- TRY IT — eat, drink, burn it off, pay for ignoring thirst
+-- ============================================================
+showStatus()          -- health 85, hunger 45, thirst 35
+eat("glizzyDog")      -- dogs 1, hunger 85
+drink("water")        -- water 3, thirst 85
+play(3)               -- hunger 55, thirst 40
+play(4)               -- hunger 15, thirst 0 -> health 80
+eat("beans")          -- beans 1, hunger 40
+drink("energyDrink")  -- drinks 0, thirst 30
+eat("beans")          -- beans 0, hunger 65
+eat("beans")          -- refused: none left
+showStatus()          -- the end state, all in one place
+
+================================================================================
+FILE: resources/repairs/repairs.lua
+================================================================================
+-- ============================================================
+-- repairs.lua — Lesson 6: vehicle repairs
+-- Built after inventory (1), cars (2), jobs (3), weapons (4),
+-- vendors (5). Plain Lua, no engine functions, no dependencies.
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. The car gets a health slot: carHealth runs 0-100,
+--      same idea as YOUR health (85) from Lesson 1.
+--   2. Buy here, use anywhere: the mechanic shop SELLS the
+--      kit, your inventory HOLDS it, the car TAKES the fix.
+--      Three piles, one chain: buy -> hold -> use.
+--   3. The cap again: repairs stop at 100, exactly like the
+--      fuel cap in Lesson 2. Never past full.
+--
+-- This file stands alone so you can run it by itself.
+-- Starting values: gold = 520 (where Lesson 5 ended), the
+-- Sedan from Lesson 2 (fuel 40), worn down to carHealth 55.
+-- Prices are the Lesson 1 shop prices: repair kit 200,
+-- fuel can 25.
+-- ============================================================
+
+-- Your wallet and supplies
+gold = 520
+repairKits = 0      -- in your inventory (Lesson 1: repairKit)
+fuelCans = 1        -- in your inventory (Lesson 1: fuelCan)
+
+-- The car (Lesson 2 slots, plus the new one)
+carModel = "Sedan"
+carFuel = 40
+carHealth = 55      -- NEW: 0 = wrecked, 100 = perfect
+
+-- Prices (from inventory.lua)
+repairKitPrice = 200
+fuelCanPrice = 25
+
+-- The vendor: the mechanic shop, with its own stock slots
+atVendor = "none"       -- "none", "gunStore", or "mechanicShop"
+shopRepairKits = 5      -- kits on the shelf
+shopFuelCans = 10       -- cans on the shelf
+
+-- ============================================================
+-- GO TO A VENDOR — same function as Lesson 5, one more branch
+-- ============================================================
+function visitVendor(vendorName)
+    if vendorName == "gunStore" then
+        atVendor = "gunStore"
+        print("You walk into the gun store.")
+    elseif vendorName == "mechanicShop" then
+        atVendor = "mechanicShop"
+        print("You roll into the mechanic shop.")
+    else
+        print("No such vendor: " .. vendorName)
+    end
+end
+
+function leaveVendor()
+    atVendor = "none"
+    print("You leave.")
+end
+
+-- ============================================================
+-- BUY A PART — Lesson 5's counter, at the mechanic shop
+-- check (there? shelf? gold?) -> move x3 -> report
+-- ============================================================
+function buyPart(partName, amount)
+    if atVendor ~= "mechanicShop" then
+        print("Parts are sold at the mechanic shop. You're not there.")
+    elseif partName == "repairKit" then
+        local cost = amount * repairKitPrice
+        if shopRepairKits < amount then
+            print("The shop only has " .. shopRepairKits .. " repair kits.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " kits cost " .. cost .. ".")
+        else
+            gold = gold - cost
+            repairKits = repairKits + amount
+            shopRepairKits = shopRepairKits - amount
+            print("Bought " .. amount .. " repair kit(s) for " .. cost ..
+                  " gold. Kits: " .. repairKits .. " | Gold: " .. gold)
+        end
+    elseif partName == "fuelCan" then
+        local cost = amount * fuelCanPrice
+        if shopFuelCans < amount then
+            print("The shop only has " .. shopFuelCans .. " fuel cans.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " cans cost " .. cost .. ".")
+        else
+            gold = gold - cost
+            fuelCans = fuelCans + amount
+            shopFuelCans = shopFuelCans - amount
+            print("Bought " .. amount .. " fuel can(s) for " .. cost ..
+                  " gold. Cans: " .. fuelCans .. " | Gold: " .. gold)
+        end
+    else
+        print("The shop doesn't sell: " .. partName)
+    end
+end
+
+-- ============================================================
+-- USE A REPAIR KIT — the use() pattern from Lesson 1,
+-- pointed at the car. Works anywhere; the kit is yours.
+-- ============================================================
+function useRepairKit()
+    if repairKits < 1 then
+        print("No repair kits. The mechanic shop sells them.")
+    elseif carHealth >= 100 then
+        print("The car is already at full health. Save the kit.")
+    else
+        repairKits = repairKits - 1
+        carHealth = carHealth + 30
+        if carHealth > 100 then
+            carHealth = 100
+        end
+        print("Kit used. Car health: " .. carHealth ..
+              " | Kits left: " .. repairKits)
+    end
+end
+
+-- ============================================================
+-- DISPLAY — the car, all its slots in one place
+-- ============================================================
+function showCar()
+    print("Car: " .. carModel .. " | Fuel: " .. carFuel ..
+          " | Health: " .. carHealth ..
+          " | Kits: " .. repairKits .. " | Cans: " .. fuelCans ..
+          " | Gold: " .. gold)
+end
+
+-- ============================================================
+-- TRY IT — no kit, go buy some, fix the car
+-- ============================================================
+showCar()                    -- health 55, kits 0, gold 520
+useRepairKit()               -- refused: no kits
+buyPart("repairKit", 2)      -- refused: not at the shop
+visitVendor("mechanicShop")  -- roll in
+buyPart("repairKit", 2)      -- 2 x 200 = 400 -> gold 120, kits 2, shelf 3
+buyPart("fuelCan", 2)        -- 2 x 25 = 50 -> gold 70, cans 3, shelf 8
+buyPart("repairKit", 1)      -- refused: 200 gold, you have 70
+leaveVendor()                -- roll out
+useRepairKit()               -- kits 1, car health 85
+useRepairKit()               -- kits 0, car health 100 (capped from 115)
+useRepairKit()               -- refused: no kits left
+showCar()                    -- the end state, all in one place
+
+================================================================================
+FILE: resources/shops/client.lua
+================================================================================
+-- ============================================================
+-- LESSON 16: client.lua — THE CLIENT ONLY ASKS.
+-- This file runs on EVERY player's own machine. It holds
+-- no gold, no stock, no prices — a player can open and
+-- edit their client files, so anything stored here could
+-- be cheated. The client's whole job:
+--   1. take the player's command,
+--   2. send the ask to the server (TriggerServerEvent),
+--   3. print whatever the server answers.
+-- Check -> move -> report still happens — on the server.
+-- ============================================================
+
+-- Print a line in the chat box (the built-in chat
+-- resource listens for this event). "[Shops]" is just
+-- the name tag on the message.
+function say(text)
+    TriggerEvent('chat:addMessage', {
+        args = { "[Shops]", text },
+    })
+end
+
+-- ============================================================
+-- LESSON 17: BLIPS + POSITION TOOLS.
+-- One map blip per vendor, straight from the shared
+-- config — change a spot in config.lua and the blip,
+-- the /whereami answer, and the server's range check
+-- all move together. One source, three readers.
+-- ============================================================
+for vendorKey, spot in pairs(Config.Vendors) do
+    local blip = AddBlipForCoord(spot.coords.x, spot.coords.y, spot.coords.z)
+    SetBlipSprite(blip, spot.blip)
+    SetBlipScale(blip, 0.8)
+    SetBlipColour(blip, spot.blipColour)
+    SetBlipAsShortRange(blip, true)
+    BeginTextCommandSetBlipName('STRING')
+    AddTextComponentSubstringPlayerName(spot.label)
+    EndTextCommandSetBlipName(blip)
+end
+
+-- Lesson 28: job spots get blips too — same recipe,
+-- second table. A blip is just a signpost; the server
+-- still decides whether you're really at work.
+for jobKey, job in pairs(Config.Jobs) do
+    local blip = AddBlipForCoord(job.coords.x, job.coords.y, job.coords.z)
+    SetBlipSprite(blip, job.blip)
+    SetBlipScale(blip, 0.8)
+    SetBlipColour(blip, job.blipColour)
+    SetBlipAsShortRange(blip, true)
+    BeginTextCommandSetBlipName('STRING')
+    AddTextComponentSubstringPlayerName(job.place)
+    EndTextCommandSetBlipName(blip)
+end
+
+-- /whereami — the nearest shop, and whether you're in
+-- range of it. Same distance math the server uses; here
+-- it's just information, there it's the law.
+RegisterCommand('whereami', function(source, args, raw)
+    local me = GetEntityCoords(PlayerPedId())
+    local nearestSpot, nearestDist = nil, nil
+    for vendorKey, spot in pairs(Config.Vendors) do
+        local dist = #(me - spot.coords)
+        if nearestDist == nil or dist < nearestDist then
+            nearestSpot, nearestDist = spot, dist
+        end
+    end
+    if nearestDist <= Config.BuyRange then
+        say("You are at " .. nearestSpot.label .. ".")
+    else
+        say("Nearest shop: " .. nearestSpot.label .. ", " ..
+            string.format("%.0f", nearestDist) .. "m away.")
+    end
+end, false)
+
+-- /coords — a dev tool: stand where a shop SHOULD be,
+-- run this, and paste the numbers into config.lua.
+RegisterCommand('coords', function(source, args, raw)
+    local me = GetEntityCoords(PlayerPedId())
+    say(string.format("Your coords: %.1f, %.1f, %.1f",
+                      me.x, me.y, me.z))
+end, false)
+
+-- /buyammo pistolAmmo 20
+-- Sends the RAW ask — item key and amount, nothing else.
+-- Notice the client does NOT check gold or stock. It
+-- can't know them, and if it "checked" and trusted the
+-- result, a modded client would just always say yes.
+-- Basic manners only: if the player typed nonsense,
+-- show the usage line instead of bothering the server.
+RegisterCommand('buyammo', function(source, args, raw)
+    local ammoKey = args[1]
+    local amount = tonumber(args[2])
+    if ammoKey == nil or amount == nil then
+        say("Usage: /buyammo <ammoKey> <amount>  e.g. /buyammo pistolAmmo 20")
+    else
+        TriggerServerEvent('shops:buyAmmo', ammoKey, amount)
+    end
+end, false)
+
+-- /buyarmor lowArmor   (amount optional, default 1)
+-- Bushido Supply's counter (Lesson 19). Same deal as
+-- /buyammo: the client sends the raw ask — tier key and
+-- amount — and the server checks the tier, the shelf,
+-- your gold, and whether you're standing at Bushido.
+RegisterCommand('buyarmor', function(source, args, raw)
+    local armourKey = args[1]
+    local amount = tonumber(args[2]) or 1
+    if armourKey == nil then
+        say("Usage: /buyarmor <lowArmor|mediumArmor|maxArmor> [amount]")
+    else
+        TriggerServerEvent('shops:buyArmour', armourKey, amount)
+    end
+end, false)
+
+-- /wallet — ask the server what you've got.
+RegisterCommand('wallet', function(source, args, raw)
+    TriggerServerEvent('shops:getWallet')
+end, false)
+
+-- The server's answers land here. Whatever text arrives
+-- is what the player sees — the server wrote it, after
+-- doing the real checks and moves.
+RegisterNetEvent('shops:result')
+AddEventHandler('shops:result', function(message)
+    say(message)
+end)
+
+RegisterNetEvent('shops:wallet')
+AddEventHandler('shops:wallet', function(summary)
+    say(summary)
+end)
+
+-- ============================================================
+-- LESSON 20: THE MENU — a real shop window (NUI).
+-- Stand at a shop, press E (or /shop): the client asks
+-- the server for that shop's menu, the server builds it
+-- (items, prices, live stock, YOUR gold — it owns all
+-- of that), and the page in html/index.html draws it.
+-- Clicks come back through RegisterNUICallback and are
+-- forwarded as 'shops:buyItem' — landing in the SAME
+-- server checks as the chat commands. The menu replaced
+-- the typing; it did not replace the counters.
+-- ============================================================
+local menuOpen = false
+
+RegisterNetEvent('shops:menu')
+AddEventHandler('shops:menu', function(menu)
+    menuOpen = true
+    SetNuiFocus(true, true)
+    SendNUIMessage({ action = 'open', menu = menu })
+end)
+
+-- The page's Buy button lands here. The page sends what
+-- was clicked; the client forwards it untouched — the
+-- server will re-check every bit of it anyway.
+RegisterNUICallback('buy', function(data, cb)
+    if data.kind == 'fuel' then
+        -- Fuel isn't bagged, it's pumped: the fuel flow
+        -- (Lesson 27, below) reads the tank first.
+        askFuel(tonumber(data.amount) or 1)
+    else
+        TriggerServerEvent('shops:buyItem', data.vendorKey,
+                           data.kind, data.key, data.amount)
+    end
+    cb('ok')
+end)
+
+RegisterNUICallback('close', function(data, cb)
+    menuOpen = false
+    SetNuiFocus(false, false)
+    cb('ok')
+end)
+
+-- The shop you're standing at, if any. (Client-side
+-- convenience only — the server re-checks for real.)
+function nearestShopInRange()
+    local me = GetEntityCoords(PlayerPedId())
+    for vendorKey, spot in pairs(Config.Vendors) do
+        if #(me - spot.coords) <= Config.BuyRange then
+            return vendorKey, spot
+        end
+    end
+    return nil, nil
+end
+
+function openShopMenu()
+    local vendorKey = nearestShopInRange()
+    if vendorKey == nil then
+        say("No shop in range - stand at a shop blip.")
+    else
+        TriggerServerEvent('shops:getMenu', vendorKey)
+    end
+end
+
+-- /shop — the command form of pressing E.
+RegisterCommand('shop', function(source, args, raw)
+    openShopMenu()
+end, false)
+
+-- /buyfood glizzyDog 2 — the chat form of the food
+-- counters (Lesson 24). It buys from the shop you're
+-- STANDING at, through the same shops:buyItem door as
+-- the menu — the server re-checks that shop's sells
+-- list, shelf, range, and your gold.
+RegisterCommand('buyfood', function(source, args, raw)
+    local foodKey = args[1]
+    local amount = tonumber(args[2]) or 1
+    if foodKey == nil then
+        say("Usage: /buyfood <foodKey> [amount]  e.g. /buyfood glizzyDog 2")
+        return
+    end
+    local vendorKey = nearestShopInRange()
+    if vendorKey == nil then
+        say("No shop in range - stand at a shop blip.")
+    else
+        TriggerServerEvent('shops:buyItem', vendorKey,
+                           'food', foodKey, amount)
+    end
+end, false)
+
+-- The E key: this thread watches where you stand. Near
+-- a shop it shows the prompt, and E asks for the menu.
+CreateThread(function()
+    while true do
+        Wait(0)
+        if not menuOpen then
+            local vendorKey, spot = nearestShopInRange()
+            if spot ~= nil then
+                BeginTextCommandDisplayHelp('STRING')
+                AddTextComponentSubstringPlayerName(
+                    "Press E to open " .. spot.label)
+                EndTextCommandDisplayHelp(0, false, true, -1)
+                if IsControlJustReleased(0, 38) then  -- 38 = E
+                    openShopMenu()
+                end
+            end
+        end
+    end
+end)
+
+-- ============================================================
+-- LESSON 27: FUEL — ask, approval, THEN pour.
+-- The tank lives here (only the client can read a
+-- vehicle's fuel), so the ask carries the reading. The
+-- server bounds it, checks the shelf and the gold, and
+-- only on approval sends 'shops:fuelUp' — and only
+-- THEN does this side pour. A modded client can lie
+-- about its tank, but it can't pour unpaid fuel: the
+-- pouring is gated on the server's yes.
+-- ============================================================
+function askFuel(amount)
+    local ped = PlayerPedId()
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh == 0 then
+        say("You need to be in a vehicle at the pumps.")
+        return
+    end
+    local tank = math.floor(GetVehicleFuelLevel(veh))
+    TriggerServerEvent('shops:buyFuel', amount, tank)
+end
+
+-- /buyfuel 30 — pump 30 units at Glizzys Depot.
+RegisterCommand('buyfuel', function(source, args, raw)
+    local amount = tonumber(args[1])
+    if amount == nil then
+        say("Usage: /buyfuel <amount>  e.g. /buyfuel 30")
+    else
+        askFuel(amount)
+    end
+end, false)
+
+RegisterNetEvent('shops:fuelUp')
+AddEventHandler('shops:fuelUp', function(amount)
+    local ped = PlayerPedId()
+    local veh = GetVehiclePedIsIn(ped, false)
+    if veh == 0 then
+        say("Paid for fuel but you're out of the vehicle - it's gone.")
+        return
+    end
+    -- Re-read OUR tank and add what was bought, capped.
+    local now = GetVehicleFuelLevel(veh)
+    SetVehicleFuelLevel(veh, math.min(100.0, now + amount))
+end)
+
+-- ============================================================
+-- LESSON 26: NEEDS — the client wears the body.
+-- The server owns hunger/thirst and DECIDES any health
+-- tax; this side APPLIES it, because your ped's health
+-- lives on your machine. The latest levels also draw
+-- as a small HUD line so you can watch yourself drain.
+-- ============================================================
+local lastNeeds = nil
+
+RegisterNetEvent('shops:needs')
+AddEventHandler('shops:needs', function(needs)
+    lastNeeds = needs
+    if needs.healthTax ~= nil and needs.healthTax > 0 then
+        local ped = PlayerPedId()
+        local hp = GetEntityHealth(ped)
+        -- Floored at 101: hunger alone brings you to
+        -- the brink, it doesn't finish you.
+        SetEntityHealth(ped, math.max(101, hp - needs.healthTax))
+    end
+end)
+
+-- /eat glizzyDog / /drink water — one event, the server
+-- sorts out which verb it was.
+RegisterCommand('eat', function(source, args, raw)
+    if args[1] == nil then
+        say("Usage: /eat <foodKey>  e.g. /eat glizzyDog")
+    else
+        TriggerServerEvent('shops:useFood', args[1])
+    end
+end, false)
+
+RegisterCommand('drink', function(source, args, raw)
+    if args[1] == nil then
+        say("Usage: /drink <foodKey>  e.g. /drink water")
+    else
+        TriggerServerEvent('shops:useFood', args[1])
+    end
+end, false)
+
+-- /needs — ask the server how you're doing.
+RegisterCommand('needs', function(source, args, raw)
+    TriggerServerEvent('shops:getNeeds')
+end, false)
+
+-- The HUD line: redrawn every frame once the server
+-- has sent levels (after /needs, eating, or a tick).
+CreateThread(function()
+    while true do
+        Wait(0)
+        if lastNeeds ~= nil then
+            SetTextFont(4)
+            SetTextScale(0.42, 0.42)
+            SetTextColour(232, 228, 216, 255)
+            SetTextEntry('STRING')
+            AddTextComponentString("Hunger: " .. lastNeeds.hunger ..
+                                   "   Thirst: " .. lastNeeds.thirst)
+            DrawText(0.015, 0.94)
+        end
+    end
+end)
+
+-- ============================================================
+-- LESSON 28: JOBS — the client asks to work; the server
+-- keeps the clock. /work mechanic at the LS Customs
+-- blip starts a shift; /collect pays once it has run.
+-- The client holds no timer and no pay it can spend —
+-- the pay in Config.Jobs is sign-on-the-door data, and
+-- the server re-reads its own copy when money moves.
+-- ============================================================
+RegisterCommand('work', function(source, args, raw)
+    if args[1] == nil then
+        say("Usage: /work <mechanic|taxi|delivery|policeOfficer|signSpinner|techMogul>")
+    else
+        TriggerServerEvent('shops:work', args[1])
+    end
+end, false)
+
+RegisterCommand('collect', function(source, args, raw)
+    TriggerServerEvent('shops:collect')
+end, false)
+
+-- ============================================================
+-- TRY IT in game (server running, resource ensured):
+--   THE MENU (Lesson 20): stand at any shop blip and
+--   press E (or type /shop) — a window opens with the
+--   shop's prices, live stock, and your gold. Buy from
+--   the window and watch the numbers update in place.
+--   Glizzys + Tummy Express sell FOOD (Lesson 24):
+--   dogs + water at Glizzys, beans + energy drinks at
+--   Tummy Express — in the menu, or /buyfood glizzyDog 2.
+--   FUEL (Lesson 27): drive INTO Glizzys Depot in a
+--   car and /buyfuel 30 (or use the menu's Fuel row) —
+--   the sale approves, then the tank actually fills.
+--   JOBS (Lesson 28): /work mechanic at the LS Customs
+--   blip, wait out the shift, /collect there — +80
+--   gold. Try /collect early: the server knows.
+--   NEEDS (Lesson 26): /needs shows hunger + thirst;
+--   they drain every city hour and a HUD line appears.
+--   /eat glizzyDog / /drink water spend your pack —
+--   and if a stat sits at zero, your health pays.
+--   Right after spawning, far from any shop:
+--   /buyammo pistolAmmo 20   -> refused: not AT the shop
+--   /whereami                -> names the nearest one
+--   Drive to the Tanaz Ammo blip (Ammu-Nation icon):
+--   /whereami                -> "You are at Tanaz Ammo."
+--   /buyammo pistolAmmo 20   -> bought, gold 5980
+--   Drive to the Bushido Supply blip (Little Seoul):
+--   /buyarmor lowArmor       -> Low Armour Vest, gold -200
+--   /buyarmor maxArmor       -> the 100-protection vest
+--   /buyarmor lowArmor       -> ...from Tanaz's doorstep
+--      it refuses: wrong shop, you have to BE at Bushido
+--   /wallet                  -> gold + ammo + armour
+--   /coords                  -> your exact position:
+--   stand in a doorway, run it, move the shop there
+--   in config.lua, restart the resource, stand on
+--   your new spot and buy again.
+--   Wait ~4 minutes: the server console shows the timer
+--   firing the 80% restock on its own. Or type
+--   "restocknow" in the SERVER console to force it.
+-- ============================================================
+
+================================================================================
+FILE: resources/shops/config.lua
+================================================================================
+-- ============================================================
+-- LESSON 17: config.lua — SHARED data.
+-- The manifest lists this as a shared_script, so it loads
+-- on the server AND on every client: the same table in
+-- both worlds. That only works for data that is safe to
+-- be public — and a shop's LOCATION is public. It stands
+-- on the street; anyone can walk up to it.
+--
+-- Gold, stock, and prices did NOT move here. Those stay
+-- server-only (Lesson 16's rule). Shared = safe to see.
+--
+-- The coords are real Los Santos spots: the two gun
+-- vendors live at Ammu-Nations, Glizzys at a gas station,
+-- Tummy Express at a 24/7. They're starting points: stand
+-- where YOU want a shop, run /coords in game, and paste
+-- your numbers over these.
+-- ============================================================
+Config = {}
+
+-- How close (in metres) counts as "at the shop".
+Config.BuyRange = 5.0
+
+-- Lesson 25: whose money runs the tills.
+--   "standalone"  this resource's own wallets (default —
+--                 no framework needed, everything as
+--                 Lessons 16-24 built it)
+--   "esx"         ESX cash (es_extended must be started
+--                 BEFORE shops in server.cfg)
+--   "qbcore"      QBCore cash (qb-core started first)
+-- Under esx/qbcore the framework owns the money: our
+-- gold is neither saved nor restored — items only.
+Config.Framework = "standalone"
+
+Config.Vendors = {
+    tanazAmmo = {
+        label = "Tanaz Ammo",
+        coords = vector3(842.4, -1033.4, 28.2),  -- Ammu-Nation, east LS
+        blip = 110,        -- Ammu-Nation gun icon
+        blipColour = 17,   -- orange
+    },
+    bushidoSupply = {
+        label = "Bushido Supply",
+        coords = vector3(-662.2, -935.4, 21.8),  -- Ammu-Nation, Little Seoul
+        blip = 110,
+        blipColour = 17,
+    },
+    glizzysDepot = {
+        label = "Glizzys Depot",
+        coords = vector3(-526.5, -1211.4, 18.2), -- LTD gas station, Little Seoul
+        blip = 361,        -- gas station icon
+        blipColour = 5,    -- yellow
+    },
+    tummyExpress = {
+        label = "Tanaz-tummy Express",
+        coords = vector3(25.7, -1346.6, 29.5),   -- 24/7 store, Strawberry
+        blip = 52,         -- store icon
+        blipColour = 2,    -- green
+    },
+}
+
+-- Lesson 28: JOBS — where honest work happens. The spots
+-- and the pay (Lesson 3's numbers, unchanged) are public —
+-- the signs stand on the street — so they live here with
+-- the vendors. Who is mid-shift and how long a shift runs
+-- stay server-only (server.lua): anyone can read the sign
+-- on the door; the foreman's clipboard is another matter.
+Config.Jobs = {
+    mechanic = {
+        label = "Mechanic",
+        place = "LS Customs",
+        coords = vector3(-337.2, -136.4, 39.0),  -- LS Customs, Burton
+        blip = 446,        -- wrench icon
+        blipColour = 17,   -- orange
+        pay = 80,
+    },
+    taxi = {
+        label = "Taxi Driver",
+        place = "Downtown Cab Co.",
+        coords = vector3(894.8, -179.2, 74.7),   -- Downtown Cab Co., east LS
+        blip = 198,        -- taxi icon
+        blipColour = 5,    -- yellow
+        pay = 40,
+    },
+    delivery = {
+        label = "Delivery Driver",
+        place = "Post OP Depot",
+        coords = vector3(-424.2, -2789.6, 6.0),  -- Post OP depot, port side
+        blip = 478,        -- parcel icon
+        blipColour = 2,    -- green
+        pay = 100,
+    },
+    -- Three more of Tanner's (added to Lesson 28 before
+    -- its merge, at his word): pays are per hour — and a
+    -- shift IS one city hour, so per-shift is per-hour.
+    policeOfficer = {
+        label = "Police Officer",
+        place = "Mission Row Police Station",
+        coords = vector3(441.6, -982.9, 30.7),   -- Mission Row PD, front door
+        blip = 60,         -- police station icon
+        blipColour = 3,    -- blue
+        pay = 25,
+    },
+    signSpinner = {
+        label = "Sign Spinner",
+        place = "Legion Square",
+        coords = vector3(215.3, -919.9, 30.7),   -- Legion Square corner, downtown
+        blip = 108,
+        blipColour = 5,    -- yellow
+        pay = 10,
+    },
+    techMogul = {
+        label = "Tech Mogul",
+        place = "Maze Bank Tower",
+        coords = vector3(-75.2, -818.9, 36.6),   -- Maze Bank Tower plaza, Pillbox Hill
+        blip = 434,
+        blipColour = 3,    -- blue
+        pay = 50,
+    },
+}
+
+================================================================================
+FILE: resources/shops/framework.lua
+================================================================================
+-- ============================================================
+-- LESSON 25: framework.lua — THE BRIDGE.
+-- Server-side only; the manifest loads it BEFORE
+-- server.lua.
+--
+-- The problem it solves: our buy functions need money —
+-- check it, take it. Whose money? Ours (standalone),
+-- ESX's, or QBCore's? If buy code called ESX directly,
+-- switching frameworks would mean rewriting every
+-- counter. So the counters call ONE door — Fw — and
+-- this file knows the three rooms behind it:
+--
+--   standalone  our own wallets (server.lua fills in
+--               StandaloneMoney below; it loads after
+--               us, which is fine — these functions run
+--               at buy time, not at load time)
+--   esx         exports['es_extended'] shared object:
+--               player.getMoney() / removeMoney() /
+--               addMoney() — the player's CASH
+--   qbcore      exports['qb-core'] core object:
+--               Player.Functions.GetMoney('cash') /
+--               RemoveMoney('cash', n, reason) / ...
+--
+-- Pick the room in config.lua: Config.Framework.
+-- Money is this lesson's whole scope: ITEMS still live
+-- in our wallets under every mode (bridging framework
+-- inventories is a lesson of its own — framework items
+-- must also be defined in the framework's item list).
+-- ============================================================
+Fw = {}
+Fw.Mode = (Config and Config.Framework) or "standalone"
+
+-- Framework objects are fetched LAZILY, on first use:
+-- at load time the framework resource may not have
+-- answered yet, and in standalone they never exist.
+local ESX, QBCore = nil, nil
+
+local function esx()
+    if ESX == nil then
+        ESX = exports['es_extended']:getSharedObject()
+    end
+    return ESX
+end
+
+local function qb()
+    if QBCore == nil then
+        QBCore = exports['qb-core']:GetCoreObject()
+    end
+    return QBCore
+end
+
+function Fw.GetMoney(playerId)
+    if Fw.Mode == "esx" then
+        local player = esx().GetPlayerFromId(playerId)
+        if player == nil then return 0 end
+        return player.getMoney()
+    elseif Fw.Mode == "qbcore" then
+        local player = qb().Functions.GetPlayer(playerId)
+        if player == nil then return 0 end
+        return player.Functions.GetMoney('cash')
+    end
+    if StandaloneMoney == nil then return 0 end
+    return StandaloneMoney.Get(playerId)
+end
+
+-- Returns true when the money actually moved. The buy
+-- functions check the balance first (for a friendly
+-- refusal message), so a false here means the money
+-- system itself said no — believe it and stop.
+function Fw.RemoveMoney(playerId, amount)
+    if Fw.Mode == "esx" then
+        local player = esx().GetPlayerFromId(playerId)
+        if player == nil then return false end
+        player.removeMoney(amount)
+        return true
+    elseif Fw.Mode == "qbcore" then
+        local player = qb().Functions.GetPlayer(playerId)
+        if player == nil then return false end
+        return player.Functions.RemoveMoney('cash', amount, 'shops') == true
+    end
+    if StandaloneMoney == nil then return false end
+    return StandaloneMoney.Remove(playerId, amount)
+end
+
+function Fw.AddMoney(playerId, amount)
+    if Fw.Mode == "esx" then
+        local player = esx().GetPlayerFromId(playerId)
+        if player == nil then return false end
+        player.addMoney(amount)
+        return true
+    elseif Fw.Mode == "qbcore" then
+        local player = qb().Functions.GetPlayer(playerId)
+        if player == nil then return false end
+        return player.Functions.AddMoney('cash', amount, 'shops') == true
+    end
+    if StandaloneMoney == nil then return false end
+    return StandaloneMoney.Add(playerId, amount)
+end
+
+print('[shops] framework mode: ' .. Fw.Mode ..
+      (Fw.Mode == 'standalone'
+        and ' (our own wallets)' or ' (money owned by the framework)'))
+
+================================================================================
+FILE: resources/shops/fxmanifest.lua
+================================================================================
+-- ============================================================
+-- LESSON 16: fxmanifest.lua — the resource's ID card.
+-- FiveM reads THIS file first. No manifest, no resource:
+-- the folder is invisible to the server. It declares what
+-- the resource is and which scripts run where.
+-- ============================================================
+fx_version 'cerulean'
+game 'gta5'
+
+-- The lessons are written in Lua 5.4. This line turns 5.4
+-- on for this resource (things like // integer division).
+lua54 'yes'
+
+author 'Tanner'
+description 'Lessons 16-20: vendor shops as a FiveM resource — server-owned stock and wallets, Tanaz Ammo buys by command, 80% restock on a timer, real shop locations you must stand at, wallets + stock saved across restarts, Bushido Supply armour counter (low/medium/max), NUI shop menu (press E at a shop), food counters for Glizzys Depot + Tanaz-tummy Express, framework money bridge (standalone / ESX / QBCore), needs system (hunger/thirst, eat/drink), fuel counter at Glizzys Depot (pumped into your vehicle), jobs (work a shift at a job spot, collect the pay).'
+version '1.9.0'
+
+-- Lesson 20: the shop window. ui_page names the ONE
+-- page FiveM shows; files lists what the game may load.
+ui_page 'html/index.html'
+
+files {
+    'html/index.html',
+}
+
+-- Shared scripts load on BOTH sides: public data only
+-- (Lesson 17's config.lua — shop locations live there).
+shared_scripts {
+    'config.lua',
+}
+
+-- Server scripts run ONCE, on the server, and own the
+-- truth. Client scripts run on EVERY player's machine
+-- and may only ask. That split is the whole lesson.
+server_scripts {
+    'framework.lua',  -- Lesson 25: loads FIRST (the money bridge)
+    'server.lua',
+}
+
+client_scripts {
+    'client.lua',
+}
+
+================================================================================
+FILE: resources/shops/html/index.html
+================================================================================
+<!DOCTYPE html>
+<!-- ============================================================
+     LESSON 20: the shop window (NUI page).
+     This page is a MENU, not a shop: it holds no prices,
+     no stock, no gold of its own. The server builds a
+     menu table and the client hands it over; this page
+     only DRAWS it and posts clicks back ("buy" / "close").
+     Edit prices here and nothing changes — that's the
+     point. The server is the shop; this is the glass.
+     ============================================================ -->
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box;
+      font-family: 'Segoe UI', Arial, sans-serif; }
+  body { display: none; }
+  body.open { display: block; }
+  #panel {
+    position: absolute; top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    width: 540px; background: #0d1526;
+    border: 2px solid #c9a227; border-radius: 10px;
+    color: #e8e4d8; padding: 18px 20px;
+    box-shadow: 0 10px 40px rgba(0, 0, 0, .6);
+  }
+  header {
+    display: flex; justify-content: space-between;
+    align-items: baseline; border-bottom: 1px solid #c9a227;
+    padding-bottom: 10px; margin-bottom: 6px;
+  }
+  h1 { font-size: 22px; color: #c9a227; letter-spacing: 1px; }
+  #gold { font-size: 16px; color: #ffd94d; }
+  .row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 4px; border-bottom: 1px solid #22304d;
+  }
+  .row:last-child { border-bottom: none; }
+  .info { flex: 1; }
+  .label { font-size: 16px; }
+  .detail { font-size: 12px; color: #9fb0cc; }
+  .stock { font-size: 12px; color: #9fb0cc; width: 62px; text-align: right; }
+  .price { width: 76px; text-align: right; color: #ffd94d; }
+  input.qty {
+    width: 56px; background: #16223c; color: #fff;
+    border: 1px solid #33477a; border-radius: 4px;
+    padding: 5px; text-align: center;
+  }
+  button.buy {
+    background: #c9a227; color: #0d1526; border: none;
+    border-radius: 4px; padding: 6px 14px;
+    font-weight: bold; cursor: pointer;
+  }
+  button.buy:hover { background: #e3ba35; }
+  button.buy:disabled { background: #555; color: #999; cursor: default; }
+  #closeBtn {
+    margin-top: 12px; width: 100%; background: none;
+    border: 1px solid #33477a; color: #9fb0cc;
+    border-radius: 4px; padding: 6px; cursor: pointer;
+  }
+</style>
+</head>
+<body>
+<div id="panel">
+  <header><h1 id="vendor">Shop</h1><div id="gold"></div></header>
+  <div id="rows"></div>
+  <button id="closeBtn">Close (Esc)</button>
+</div>
+<script>
+  // FiveM tells the page its resource name; the fallback
+  // keeps the page testable in a plain browser.
+  const resName = window.GetParentResourceName
+    ? window.GetParentResourceName() : 'shops';
+  let currentVendor = null;
+
+  // Send a message back to client.lua (RegisterNUICallback).
+  function post(name, data) {
+    fetch('https://' + resName + '/' + name, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json; charset=UTF-8' },
+      body: JSON.stringify(data || {})
+    });
+  }
+
+  function closeMenu() {
+    document.body.classList.remove('open');
+    post('close', {});
+  }
+
+  // Draw one menu the server sent. After every buy the
+  // server sends a FRESH menu, so gold and stock update
+  // in the window — this function just draws it again.
+  function render(menu) {
+    currentVendor = menu.vendorKey;
+    document.getElementById('vendor').textContent = menu.vendor;
+    document.getElementById('gold').textContent = menu.gold + ' gold';
+    const rows = document.getElementById('rows');
+    rows.innerHTML = '';
+    menu.items.forEach(function (item) {
+      const row = document.createElement('div');
+      row.className = 'row';
+      const def = (item.kind === 'ammo' || item.kind === 'fuel') ? 20 : 1;
+      row.innerHTML =
+        '<div class="info"><div class="label"></div>' +
+        '<div class="detail"></div></div>' +
+        '<div class="stock"></div><div class="price"></div>' +
+        '<input class="qty" type="number" min="1" value="' + def + '">' +
+        '<button class="buy">Buy</button>';
+      row.querySelector('.label').textContent = item.label;
+      row.querySelector('.detail').textContent = item.detail;
+      row.querySelector('.stock').textContent = 'Stock: ' + item.stock;
+      row.querySelector('.price').textContent = item.price + ' gold';
+      const btn = row.querySelector('.buy');
+      if (item.stock <= 0) { btn.disabled = true; btn.textContent = 'Out'; }
+      btn.addEventListener('click', function () {
+        const amount = parseInt(row.querySelector('.qty').value, 10) || def;
+        post('buy', {
+          vendorKey: currentVendor, kind: item.kind,
+          key: item.key, amount: amount
+        });
+      });
+      rows.appendChild(row);
+    });
+    document.body.classList.add('open');
+  }
+
+  // Messages from client.lua (SendNUIMessage) land here.
+  window.addEventListener('message', function (e) {
+    if (e.data.action === 'open') { render(e.data.menu); }
+    if (e.data.action === 'close') {
+      document.body.classList.remove('open');
+    }
+  });
+
+  document.getElementById('closeBtn').addEventListener('click', closeMenu);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') { closeMenu(); }
+  });
+</script>
+</body>
+</html>
+
+================================================================================
+FILE: resources/shops/server.lua
+================================================================================
+-- ============================================================
+-- LESSON 16: server.lua — THE SERVER OWNS THE TRUTH.
+-- This file runs once, on the server. Gold, stock, and the
+-- restock timer live here and NOWHERE else.
+--
+-- Why: a client is the player's own PC. A modded client
+-- can send ANY event with ANY numbers in it. So the
+-- client never decides anything — it asks, and this file
+-- re-checks everything: Lessons 13–15's check -> move ->
+-- report, with a network in the middle.
+--
+-- The data is Lessons 14/15 carried over: the vendors,
+-- the all-ammo catalog, capacities, demand, and the 80%
+-- restock rule. The new parts are wallets (one per
+-- player), net events (the ask/reply), and a real thread
+-- for the timer instead of runCity().
+--
+-- LESSON 17 ADDITION: you have to BE there. Each vendor
+-- now has a real spot on the map (config.lua, shared).
+-- buyAmmo also checks where the player is standing —
+-- and the coords are read here, from the player's ped
+-- on the server. A client is never asked "where are
+-- you?": a modded client would just answer "at the
+-- shop" from across the map.
+--
+-- LESSON 18 ADDITION: it survives a restart. Wallets and
+-- stock are saved to a file (data.json) and loaded back
+-- at boot — and wallets are keyed by the player's license
+-- identifier, because `source` is a seat number that
+-- changes every session. Details at PERSISTENCE below.
+--
+-- LESSON 19 ADDITION: Bushido Supply gets its own proper
+-- counter. buyArmour + /buyarmor sell its three armour
+-- tiers (low / medium / max) — armour-only, as decided
+-- in the name cleanup. Same recipe as buyAmmo; the
+-- range check is now shared by both counters.
+--
+-- LESSON 25 NOTE: every gold read/move below goes
+-- through the framework bridge (Fw, framework.lua) —
+-- standalone it lands in these wallets; with ESX or
+-- QBCore selected in config.lua, the framework's cash
+-- is the truth and our gold field sits unused.
+--
+-- LESSON 26 ADDITION: NEEDS. Hunger + thirst per player
+-- (Lesson 8's vitals, server-owned), draining on the
+-- city timer, an empty stat taxing health, and eating
+-- that spends the food Lesson 24 sells. Details at
+-- NEEDS below.
+--
+-- LESSON 27 ADDITION: FUEL. Glizzys' fuel shelf finally
+-- sells: buyFuel pumps into the tank of the vehicle the
+-- buyer is sitting in. The tank level lives only on the
+-- client, so the client SENDS its reading and the
+-- server bounds it (0-100, room left) instead of
+-- trusting it — and the client applies the fuel only
+-- after the server approves the sale.
+--
+-- LESSON 28 ADDITION: JOBS. The counters' mirror image:
+-- instead of spending gold at a spot, you EARN it there.
+-- /work starts a shift at a job spot (Lesson 3's three
+-- jobs and pays, now at real map spots from config.lua,
+-- plus three of Tanner's own added before the merge:
+-- police 25, sign spinner 10, tech mogul 50 per hour);
+-- the server stamps the start on its own clock, and
+-- /collect pays through the Lesson 25 bridge once the
+-- shift has actually run. Details at JOBS below.
+--
+-- LESSON 20 ADDITION: a real MENU (NUI). The server
+-- builds each shop's menu (items, prices, live stock,
+-- the asker's gold) and the client's web page just draws
+-- it. Menu buys arrive as 'shops:buyItem' and land in
+-- the SAME buyAmmo/buyArmour checks — new front door,
+-- same counters. See menuFor below.
+--
+-- LESSON 24 ADDITION: FOOD COUNTERS. Glizzys Depot and
+-- Tanaz-tummy Express finally sell: a FoodCatalog (the
+-- Lesson 1 prices, with Lesson 8's hunger/thirst values
+-- riding along as data) plus buyFood — the same recipe
+-- a third time. Their menus open for real now.
+-- ============================================================
+
+-- ---------- The shops (Lesson 14) ----------
+CustomVendors = {
+    glizzysDepot = {
+        label = "Glizzys Depot", place = "g2g1",
+        sells = { "food", "fuel" },  -- food (Lesson 24) + the pumps (Lesson 27)
+    },
+    tummyExpress = {
+        label = "Tanaz-tummy Express", place = "tummy2",
+        sells = { "food" },  -- Lesson 24: category form, like ammo/armour
+    },
+    bushidoSupply = {
+        label = "Bushido Supply", place = "gunStore",
+        sells = { "armour" },  -- armour ONLY: ammo is Tanaz Ammo's
+                               -- whole job (name cleanup, per Tanner)
+    },
+    tanazAmmo = {
+        label = "Tanaz Ammo", place = "gunStore",
+        sells = { "ammo" },  -- the category: EVERY ammo type
+    },
+}
+
+-- ALL ammo in one catalog: base types + custom (Lesson 14).
+AmmoCatalog = {
+    ammo = { label = "AR Rounds", pricePerRound = 2 },
+    pistolAmmo = { label = "Pistol Rounds", pricePerRound = 1 },
+    rounds556 = { label = "5.56 Rounds", pricePerRound = 3 },
+    shells12 = { label = "12 Gauge Shells", pricePerRound = 5 },
+}
+AMMO_ORDER = { "ammo", "pistolAmmo", "rounds556", "shells12" }
+
+-- Bushido Supply's armour ladder (Lesson 19): three
+-- tiers, priced by protection. Flat prices — a vest is
+-- bought whole, not by the round.
+ArmourCatalog = {
+    lowArmor = { label = "Low Armour Vest", price = 200, protection = 25 },
+    mediumArmor = { label = "Medium Armour Vest", price = 450, protection = 50 },
+    maxArmor = { label = "Max Armour Vest", price = 800, protection = 100 },
+}
+ARMOUR_ORDER = { "lowArmor", "mediumArmor", "maxArmor" }
+
+-- The food catalog (Lesson 24). Prices are Lesson 1's;
+-- hunger/thirst are Lesson 8's eat/drink values, kept
+-- as DATA for now — a needs system can spend them later.
+-- Each food shop stocks only its own slice (see
+-- VendorCapacity): Glizzys = dogs + water, Tummy
+-- Express = beans + energy drinks, as in Lesson 9.
+-- Keys match this resource's stock tables (water, beans
+-- — the short names the shelves already use).
+FoodCatalog = {
+    glizzyDog = { label = "Glizzy Dog", price = 50, hunger = 40 },
+    water = { label = "Water Bottle", price = 10, thirst = 50 },
+    beans = { label = "Canned Beans", price = 15, hunger = 25 },
+    energyDrink = { label = "Energy Drink", price = 20, thirst = 30 },
+}
+FOOD_ORDER = { "glizzyDog", "water", "beans", "energyDrink" }
+
+VendorOrder = { "glizzysDepot", "tummyExpress", "bushidoSupply", "tanazAmmo" }
+
+VendorCapacity = {
+    glizzysDepot = { fuel = 200, glizzyDog = 20, water = 50 },
+    tummyExpress = { beans = 40, energyDrink = 30 },
+    bushidoSupply = {  -- armour ONLY: no phantom gear/ammo shelves
+        lowArmor = 5, mediumArmor = 3, maxArmor = 2,
+    },
+    tanazAmmo = {
+        ammo = 1000, pistolAmmo = 500,
+        rounds556 = 250, shells12 = 100,
+    },
+}
+
+VendorStock = {}  -- filled by the restock at boot, below
+
+-- The city still buys while nobody is shopping (Lesson 15).
+Demand = {
+    glizzysDepot = { fuel = 15, glizzyDog = 3, water = 5 },
+    tummyExpress = { beans = 4, energyDrink = 3 },
+    bushidoSupply = { lowArmor = 1, mediumArmor = 0, maxArmor = 0 },
+    tanazAmmo = {
+        ammo = 60, pistolAmmo = 35,
+        rounds556 = 15, shells12 = 6,
+    },
+}
+
+RESTOCK_EVERY = 4     -- city hours between auto restocks
+RESTOCK_PERCENT = 80  -- Tanner's rule
+TICK_MS = 60000       -- one city hour = 60 real seconds,
+                      -- short so you can WATCH it work.
+                      -- A live server would use far longer.
+
+-- ============================================================
+-- RESTOCK + DEMAND — Lessons 14/15, word for word.
+-- ============================================================
+function restockAllVendors(percent)
+    for i = 1, #VendorOrder do
+        local vendorKey = VendorOrder[i]
+        local vendor = CustomVendors[vendorKey]
+        local caps = VendorCapacity[vendorKey]
+        if VendorStock[vendorKey] == nil then
+            VendorStock[vendorKey] = {}
+        end
+        local shelf = VendorStock[vendorKey]
+        for itemKey, cap in pairs(caps) do
+            local target = cap * percent // 100
+            if (shelf[itemKey] or 0) < target then
+                shelf[itemKey] = target
+            end
+        end
+        print("[shops] " .. vendor.label .. " stocked to " .. percent .. "%.")
+    end
+end
+
+function cityBuys()
+    for i = 1, #VendorOrder do
+        local vendorKey = VendorOrder[i]
+        local shelf = VendorStock[vendorKey]
+        local demand = Demand[vendorKey]
+        if shelf ~= nil and demand ~= nil then
+            for itemKey, rate in pairs(demand) do
+                local onShelf = shelf[itemKey] or 0
+                local sold = math.min(rate, onShelf)
+                shelf[itemKey] = onShelf - sold
+            end
+        end
+    end
+end
+
+-- ============================================================
+-- WALLETS — one per player. LESSON 18 CHANGE: keyed by
+-- the player's LICENSE identifier, not their source.
+-- source is a seat number: it changes every time they
+-- connect, so a wallet keyed by source would belong to
+-- whoever sits down next. An identifier follows the
+-- player — and a saved wallet can only be found again
+-- after a restart if its key survives the restart too.
+-- Created on first use: 6000 gold, no ammo.
+-- Later this is where a framework (ESX/QBCore) plugs in.
+-- ============================================================
+PlayerWallets = {}
+
+-- Lesson 26: which seat (source) each known player is
+-- in right now, so the needs tick can reach ONLINE
+-- players. Offline hunger simply waits.
+PlayerSources = {}
+
+function playerKey(playerId)
+    local key = GetPlayerIdentifierByType(playerId, 'license')
+        or ("session:" .. playerId)  -- fallback: never crash
+    PlayerSources[key] = playerId
+    return key
+end
+
+function getWallet(playerId)
+    local key = playerKey(playerId)
+    if PlayerWallets[key] == nil then
+        PlayerWallets[key] = {
+            gold = 6000, owned = {}, ownedArmour = {}, ownedFood = {},
+        }
+    end
+    if PlayerWallets[key].ownedArmour == nil then
+        PlayerWallets[key].ownedArmour = {}  -- pre-Lesson-19 save
+    end
+    if PlayerWallets[key].ownedFood == nil then
+        PlayerWallets[key].ownedFood = {}  -- pre-Lesson-21 save
+    end
+    return PlayerWallets[key]
+end
+
+-- ============================================================
+-- PERSISTENCE (Lesson 18) — memory dies on restart; a
+-- file doesn't. All state (wallets + stock) is packed
+-- into ONE table, turned into JSON text, and written to
+-- data.json inside this resource's own folder with
+-- SaveResourceFile. At boot, LoadResourceFile reads it
+-- back and json.decode unpacks it.
+--
+-- Save WHEN:
+--   * the moment money moves (a successful buy),
+--   * when a player leaves (playerDropped),
+--   * when the resource stops (onResourceStop).
+-- A hard crash can still lose the last few minutes —
+-- that's the honest limit of file saves, and why busy
+-- servers grow into databases later.
+--
+-- JSON trap: numbers come back as DECIMALS (5980.0), so
+-- every count is floored back to a whole number on load.
+-- ============================================================
+local RESOURCE_NAME = GetCurrentResourceName()
+local DATA_FILE = "data.json"
+
+-- ============================================================
+-- STANDALONE MONEY (Lesson 25) — the bridge's home room.
+-- framework.lua's Fw calls these when Config.Framework
+-- is "standalone". Under esx/qbcore they're never
+-- called: the framework's cash is the money.
+-- ============================================================
+StandaloneMoney = {
+    Get = function(playerId)
+        return getWallet(playerId).gold
+    end,
+    Remove = function(playerId, amount)
+        local wallet = getWallet(playerId)
+        if wallet.gold < amount then
+            return false
+        end
+        wallet.gold = wallet.gold - amount
+        return true
+    end,
+    Add = function(playerId, amount)
+        local wallet = getWallet(playerId)
+        wallet.gold = wallet.gold + amount
+        return true
+    end,
+}
+
+-- The one gold question every counter asks.
+function playerGold(playerId)
+    return Fw.GetMoney(playerId)
+end
+
+function saveData()
+    local walletsToSave = PlayerWallets
+    if Fw.Mode ~= "standalone" then
+        -- The framework owns the money: save ITEMS only,
+        -- so a restart can never resurrect stale gold.
+        walletsToSave = {}
+        for key, wallet in pairs(PlayerWallets) do
+            walletsToSave[key] = {
+                owned = wallet.owned,
+                ownedArmour = wallet.ownedArmour,
+                ownedFood = wallet.ownedFood,
+            }
+        end
+    end
+    local payload = json.encode({
+        wallets = walletsToSave,
+        stock = VendorStock,
+        needs = PlayerNeeds,  -- Lesson 26: saved in EVERY mode
+    })
+    SaveResourceFile(RESOURCE_NAME, DATA_FILE, payload, -1)
+end
+
+function loadData()
+    local raw = LoadResourceFile(RESOURCE_NAME, DATA_FILE)
+    if raw == nil then
+        print("[shops] no save file yet - fresh start.")
+        return
+    end
+    local data = json.decode(raw)
+    if data == nil then
+        print("[shops] save file unreadable - fresh start.")
+        return
+    end
+    if data.wallets ~= nil then
+        PlayerWallets = data.wallets
+        for key, wallet in pairs(PlayerWallets) do
+            if Fw.Mode == "standalone" then
+                wallet.gold = math.floor(wallet.gold or 6000)
+            else
+                wallet.gold = nil  -- framework mode: never restore our gold
+            end
+            for ammoKey, count in pairs(wallet.owned or {}) do
+                wallet.owned[ammoKey] = math.floor(count)
+            end
+            for armourKey, count in pairs(wallet.ownedArmour or {}) do
+                wallet.ownedArmour[armourKey] = math.floor(count)
+            end
+            for foodKey, count in pairs(wallet.ownedFood or {}) do
+                wallet.ownedFood[foodKey] = math.floor(count)
+            end
+        end
+    end
+    if data.stock ~= nil then
+        VendorStock = data.stock
+        for vendorKey, shelf in pairs(VendorStock) do
+            for itemKey, count in pairs(shelf) do
+                shelf[itemKey] = math.floor(count)
+            end
+        end
+    end
+    if data.needs ~= nil then
+        PlayerNeeds = data.needs
+        for key, needs in pairs(PlayerNeeds) do
+            -- Floored (JSON decimals) and clamped to 0-100.
+            needs.hunger = math.max(0, math.min(100,
+                math.floor(needs.hunger or 100)))
+            needs.thirst = math.max(0, math.min(100,
+                math.floor(needs.thirst or 100)))
+        end
+    end
+    print("[shops] save loaded: wallets + stock restored.")
+end
+
+-- Does this vendor's sells list open the door for an ammo
+-- buy? The category entry "ammo" covers every ammo key.
+function vendorSellsAmmo(vendor)
+    for i = 1, #vendor.sells do
+        if vendor.sells[i] == "ammo" then
+            return true
+        end
+    end
+    return false
+end
+
+-- ============================================================
+-- NEEDS (Lesson 26) — hunger + thirst, server-owned.
+-- Lesson 8's vitals as a real system: 100 = full, and
+-- each city hour drains them at Lesson 8's rates. A
+-- stat at zero taxes health: EMPTY_TAX per hour, PER
+-- empty stat (both empty = double tax, as in Lesson 8).
+-- Eating spends ownedFood — the FoodCatalog's hunger/
+-- thirst values, idle since Lesson 24, finally move.
+-- ============================================================
+PlayerNeeds = {}
+
+HUNGER_DRAIN = 10  -- per city hour (Lesson 8)
+THIRST_DRAIN = 15  -- per city hour (Lesson 8)
+EMPTY_TAX = 5      -- health per city hour, per empty stat
+
+function getNeeds(playerId)
+    local key = playerKey(playerId)
+    if PlayerNeeds[key] == nil then
+        PlayerNeeds[key] = { hunger = 100, thirst = 100 }
+    end
+    return PlayerNeeds[key]
+end
+
+function needsLine(needs)
+    return "Hunger: " .. needs.hunger ..
+           " | Thirst: " .. needs.thirst
+end
+
+-- One city hour of being alive, called by the timer
+-- thread. Only ONLINE players drain (PlayerSources
+-- knows their seats). The server DECIDES the health
+-- tax and sends the new levels; the client APPLIES the
+-- tax, because a ped's health lives on the player's
+-- own machine — the same split as everything else.
+function needsTick()
+    for key, needs in pairs(PlayerNeeds) do
+        local src = PlayerSources[key]
+        if src ~= nil then
+            needs.hunger = math.max(0, needs.hunger - HUNGER_DRAIN)
+            needs.thirst = math.max(0, needs.thirst - THIRST_DRAIN)
+            local tax = 0
+            if needs.hunger <= 0 then tax = tax + EMPTY_TAX end
+            if needs.thirst <= 0 then tax = tax + EMPTY_TAX end
+            TriggerClientEvent('shops:needs', src, {
+                hunger = needs.hunger, thirst = needs.thirst,
+                healthTax = tax,
+            })
+        end
+    end
+end
+
+-- Eat or drink one owned food item: the wallet says
+-- whether you have one, the catalog says what it
+-- restores (capped at 100, like Lesson 8).
+function useFood(playerId, foodKey)
+    local wallet = getWallet(playerId)
+    local item = FoodCatalog[foodKey]
+    if item == nil then
+        return false, "No such food: " .. tostring(foodKey)
+    end
+    local have = wallet.ownedFood[foodKey] or 0
+    if have < 1 then
+        return false, "You have no " .. item.label .. "."
+    end
+    wallet.ownedFood[foodKey] = have - 1
+    local needs = getNeeds(playerId)
+    needs.hunger = math.min(100, needs.hunger + (item.hunger or 0))
+    needs.thirst = math.min(100, needs.thirst + (item.thirst or 0))
+    saveData()
+    local verb = "Ate"
+    if item.hunger == nil then verb = "Drank" end
+    return true, verb .. " 1 x " .. item.label .. ". " ..
+           needsLine(needs), needs
+end
+
+-- ============================================================
+-- RANGE CHECK — Lesson 17's "be there" rule, shared by
+-- every counter since Lesson 19. #(a - b) is the distance
+-- between two points: vector math does Lesson 7's sqrt
+-- for you. Returns true, or false + the refusal message.
+-- ============================================================
+function rangeCheck(vendorKey, vendor, playerCoords)
+    local spot = Config.Vendors[vendorKey]
+    if spot == nil then
+        return false, "No shop spot set for: " .. tostring(vendorKey)
+    elseif #(playerCoords - spot.coords) > Config.BuyRange then
+        return false, "You need to be at " .. vendor.label ..
+               " to buy from it."
+    end
+    return true, nil
+end
+
+-- ============================================================
+-- BUY AMMO — check -> move -> report, server-side.
+-- Returns true/false plus the message for the player.
+-- Every check is redone HERE even if a client also checks:
+-- a modified client can lie, this function can't be
+-- reached around. Amount is treated as hostile input:
+-- forced through tonumber and floored before any math.
+-- This resource's buy flow sells ammo only, from Tanaz
+-- Ammo. Bushido Supply is armour-only, and gear buying
+-- gets its own event in a later lesson.
+-- ============================================================
+function buyAmmo(playerId, vendorKey, ammoKey, amount, playerCoords)
+    local wallet = getWallet(playerId)
+    local vendor = CustomVendors[vendorKey]
+    local item = AmmoCatalog[ammoKey]
+    amount = math.floor(tonumber(amount) or 0)
+
+    if vendor == nil then
+        return false, "No such vendor: " .. tostring(vendorKey)
+    elseif item == nil then
+        return false, "No such ammo: " .. tostring(ammoKey)
+    elseif not vendorSellsAmmo(vendor) then
+        return false, vendor.label .. " doesn't sell ammo."
+    elseif amount < 1 then
+        return false, "Amount must be 1 or more."
+    end
+
+    -- The Lesson 17 check, shared since Lesson 19:
+    -- standing at the shop?
+    local inRange, rangeMsg = rangeCheck(vendorKey, vendor, playerCoords)
+    if not inRange then
+        return false, rangeMsg
+    end
+
+    local shelf = VendorStock[vendorKey]
+    local inStock = 0
+    if shelf ~= nil and shelf[ammoKey] ~= nil then
+        inStock = shelf[ammoKey]
+    end
+    local cost = item.pricePerRound * amount
+
+    if inStock < amount then
+        return false, vendor.label .. " has " .. inStock ..
+               " x " .. item.label .. " - not enough."
+    elseif playerGold(playerId) < cost then
+        return false, "Not enough gold: " .. amount .. " x " ..
+               item.label .. " costs " .. cost .. "."
+    else
+        Fw.RemoveMoney(playerId, cost)
+        shelf[ammoKey] = inStock - amount
+        wallet.owned[ammoKey] = (wallet.owned[ammoKey] or 0) + amount
+        saveData()  -- money moved: save NOW, not later
+        return true, "Bought " .. amount .. " x " .. item.label ..
+               " for " .. cost .. " gold at " .. vendor.label ..
+               ". Gold: " .. playerGold(playerId)
+    end
+end
+
+-- Does this vendor's sells list include a CATEGORY?
+-- (vendorSellsAmmo above is the ammo-only version of
+-- this question, kept from Lesson 16.)
+function vendorSellsCategory(vendor, category)
+    for i = 1, #vendor.sells do
+        if vendor.sells[i] == category then
+            return true
+        end
+    end
+    return false
+end
+
+-- ============================================================
+-- BUY ARMOUR (Lesson 19) — Bushido Supply's counter.
+-- Same recipe as buyAmmo, three differences: the catalog
+-- is ArmourCatalog, the price is FLAT (item.price, not
+-- per-round), and purchases land in ownedArmour.
+-- The vendor must sell the "armour" category — since
+-- the name cleanup, Bushido Supply is the ONLY armour
+-- seller, and Tanaz Ammo refuses armour the way Bushido
+-- refuses ammo. One counter, one job.
+-- ============================================================
+function buyArmour(playerId, vendorKey, armourKey, amount, playerCoords)
+    local wallet = getWallet(playerId)
+    local vendor = CustomVendors[vendorKey]
+    local item = ArmourCatalog[armourKey]
+    amount = math.floor(tonumber(amount) or 0)
+
+    if vendor == nil then
+        return false, "No such vendor: " .. tostring(vendorKey)
+    elseif item == nil then
+        return false, "No such armour: " .. tostring(armourKey)
+    elseif not vendorSellsCategory(vendor, "armour") then
+        return false, vendor.label .. " doesn't sell armour."
+    elseif amount < 1 then
+        return false, "Amount must be 1 or more."
+    end
+
+    local inRange, rangeMsg = rangeCheck(vendorKey, vendor, playerCoords)
+    if not inRange then
+        return false, rangeMsg
+    end
+
+    local shelf = VendorStock[vendorKey]
+    local inStock = 0
+    if shelf ~= nil and shelf[armourKey] ~= nil then
+        inStock = shelf[armourKey]
+    end
+    local cost = item.price * amount
+
+    if inStock < amount then
+        return false, vendor.label .. " has " .. inStock ..
+               " x " .. item.label .. " - not enough."
+    elseif playerGold(playerId) < cost then
+        return false, "Not enough gold: " .. amount .. " x " ..
+               item.label .. " costs " .. cost .. "."
+    else
+        Fw.RemoveMoney(playerId, cost)
+        shelf[armourKey] = inStock - amount
+        wallet.ownedArmour[armourKey] =
+            (wallet.ownedArmour[armourKey] or 0) + amount
+        saveData()  -- money moved: save NOW, not later
+        return true, "Bought " .. amount .. " x " .. item.label ..
+               " (" .. item.protection .. " protection) for " ..
+               cost .. " gold at " .. vendor.label ..
+               ". Gold: " .. playerGold(playerId)
+    end
+end
+
+-- ============================================================
+-- BUY FOOD (Lesson 24) — Glizzys + Tummy Express.
+-- The same recipe a third time: catalog lookup, the
+-- vendor must sell the "food" category, range, shelf,
+-- gold — then move and save. Purchases land in
+-- ownedFood. Eating them (Lesson 8's needs) is a later
+-- lesson; today the counters SELL.
+-- ============================================================
+function buyFood(playerId, vendorKey, foodKey, amount, playerCoords)
+    local wallet = getWallet(playerId)
+    local vendor = CustomVendors[vendorKey]
+    local item = FoodCatalog[foodKey]
+    amount = math.floor(tonumber(amount) or 0)
+
+    if vendor == nil then
+        return false, "No such vendor: " .. tostring(vendorKey)
+    elseif item == nil then
+        return false, "No such food: " .. tostring(foodKey)
+    elseif not vendorSellsCategory(vendor, "food") then
+        return false, vendor.label .. " doesn't sell food."
+    elseif amount < 1 then
+        return false, "Amount must be 1 or more."
+    end
+
+    local inRange, rangeMsg = rangeCheck(vendorKey, vendor, playerCoords)
+    if not inRange then
+        return false, rangeMsg
+    end
+
+    local shelf = VendorStock[vendorKey]
+    local inStock = 0
+    if shelf ~= nil and shelf[foodKey] ~= nil then
+        inStock = shelf[foodKey]
+    end
+    local cost = item.price * amount
+
+    if inStock < amount then
+        return false, vendor.label .. " has " .. inStock ..
+               " x " .. item.label .. " - not enough."
+    elseif playerGold(playerId) < cost then
+        return false, "Not enough gold: " .. amount .. " x " ..
+               item.label .. " costs " .. cost .. "."
+    else
+        Fw.RemoveMoney(playerId, cost)
+        shelf[foodKey] = inStock - amount
+        wallet.ownedFood[foodKey] =
+            (wallet.ownedFood[foodKey] or 0) + amount
+        saveData()  -- money moved: save NOW, not later
+        return true, "Bought " .. amount .. " x " .. item.label ..
+               " for " .. cost .. " gold at " .. vendor.label ..
+               ". Gold: " .. playerGold(playerId)
+    end
+end
+
+-- ============================================================
+-- BUY FUEL (Lesson 27) — the pumps at Glizzys Depot.
+-- Lesson 7's price (2 gold/unit) and its tank cap (100).
+-- Fuel is the first ware that ISN'T stored: it goes
+-- straight into the buyer's vehicle tank, so there is
+-- no ownedFuel — VendorStock is the only shelf it
+-- leaves. The tank reading arrives as a CLAIM from the
+-- client (the server has no eyes on the tank): it is
+-- bounded hard — a number, 0..100, and the purchase
+-- can't exceed the room it implies. A lying client can
+-- at worst overfill a tank it PAID to fill; the shelf
+-- and the gold are always exact.
+-- ============================================================
+FUEL_PRICE = 2        -- gold per unit (Lesson 7)
+FUEL_TANK_MAX = 100   -- tank capacity (Lesson 7)
+
+function buyFuel(playerId, vendorKey, amount, playerCoords, tankLevel)
+    local vendor = CustomVendors[vendorKey]
+    amount = math.floor(tonumber(amount) or 0)
+    tankLevel = math.floor(tonumber(tankLevel) or -1)
+
+    if vendor == nil then
+        return false, "No such vendor: " .. tostring(vendorKey)
+    elseif not vendorSellsCategory(vendor, "fuel") then
+        return false, vendor.label .. " doesn't sell fuel."
+    elseif amount < 1 then
+        return false, "Amount must be 1 or more."
+    elseif tankLevel < 0 or tankLevel > FUEL_TANK_MAX then
+        return false, "That tank reading makes no sense."
+    end
+
+    local inRange, rangeMsg = rangeCheck(vendorKey, vendor, playerCoords)
+    if not inRange then
+        return false, rangeMsg
+    end
+
+    local room = FUEL_TANK_MAX - tankLevel
+    if room <= 0 then
+        return false, "Your tank is already full."
+    elseif amount > room then
+        return false, "Your tank only takes " .. room .. " more fuel."
+    end
+
+    local shelf = VendorStock[vendorKey]
+    local inStock = 0
+    if shelf ~= nil and shelf.fuel ~= nil then
+        inStock = shelf.fuel
+    end
+    local cost = FUEL_PRICE * amount
+
+    if inStock < amount then
+        return false, vendor.label .. " has " .. inStock ..
+               " fuel left - not enough."
+    elseif playerGold(playerId) < cost then
+        return false, "Not enough gold: " .. amount ..
+               " fuel costs " .. cost .. "."
+    else
+        Fw.RemoveMoney(playerId, cost)
+        shelf.fuel = inStock - amount
+        saveData()  -- money moved: save NOW, not later
+        return true, "Pumped " .. amount .. " fuel for " ..
+               cost .. " gold at " .. vendor.label ..
+               ". Gold: " .. playerGold(playerId)
+    end
+end
+
+-- ============================================================
+-- JOBS (Lesson 28) — earn instead of spend. Lesson 3's
+-- workShift paid the instant you asked; here a shift
+-- takes real time. /work stamps the start on the
+-- SERVER's clock (GetGameTimer — a modded client can't
+-- rewind it), and /collect checks that stamp before
+-- paying through the bridge: Fw.AddMoney, its first
+-- real use (every flow before this one only removed).
+-- One shift at a time, and shifts are NOT saved —
+-- drop mid-shift and it's gone, like Lesson 26's
+-- offline hunger: honest work only counts live.
+-- The range rule is Lesson 17's, reused: you start
+-- AND collect at the job spot — no clocking in at LS
+-- Customs and collecting from across the map.
+-- ============================================================
+SHIFT_MS = 60000  -- one minute a shift — Lesson 15's city
+                  -- hour, short so you can watch it work
+
+PlayerShifts = {}  -- license key -> { job = key, started = ms }
+
+function startShift(playerId, jobKey, playerCoords)
+    local job = Config.Jobs[jobKey]
+    if job == nil then
+        return false, "No such job: " .. tostring(jobKey) ..
+               " (mechanic, taxi, delivery, policeOfficer," ..
+               " signSpinner, techMogul)"
+    end
+    local key = playerKey(playerId)
+    if PlayerShifts[key] ~= nil then
+        return false, "Already on a shift (" ..
+               Config.Jobs[PlayerShifts[key].job].label ..
+               ") - /collect at that job first."
+    elseif #(playerCoords - job.coords) > Config.BuyRange then
+        return false, "You need to be at " .. job.place ..
+               " to work a " .. job.label .. " shift."
+    end
+    PlayerShifts[key] = { job = jobKey, started = GetGameTimer() }
+    return true, "Shift started: " .. job.label .. " at " ..
+           job.place .. ". Work " .. (SHIFT_MS // 1000) ..
+           "s, then /collect here for " .. job.pay .. " gold."
+end
+
+function collectShift(playerId, playerCoords)
+    local key = playerKey(playerId)
+    local shift = PlayerShifts[key]
+    if shift == nil then
+        return false, "You're not on a shift - /work <job> first."
+    end
+    local job = Config.Jobs[shift.job]
+    if #(playerCoords - job.coords) > Config.BuyRange then
+        return false, "Collect at " .. job.place ..
+               " - that's where the shift is."
+    end
+    local worked = GetGameTimer() - shift.started
+    if worked < SHIFT_MS then
+        local left = (SHIFT_MS - worked + 999) // 1000
+        return false, "Shift not done: " .. left ..
+               "s left on the " .. job.label .. " shift."
+    end
+    PlayerShifts[key] = nil
+    Fw.AddMoney(playerId, job.pay)  -- money moved...
+    saveData()                      -- ...so save it now
+    return true, "Shift done: " .. job.label .. " paid " ..
+           job.pay .. " gold. Gold: " .. playerGold(playerId)
+end
+
+-- A wallet readout as one line, built here so the client
+-- stays dumb: it just prints what the server sends.
+function walletSummary(playerId)
+    local wallet = getWallet(playerId)
+    local parts = {}
+    for i = 1, #AMMO_ORDER do
+        local key = AMMO_ORDER[i]
+        parts[#parts + 1] = (wallet.owned[key] or 0) .. " " ..
+                            AmmoCatalog[key].label
+    end
+    local armourParts = {}
+    for i = 1, #ARMOUR_ORDER do
+        local key = ARMOUR_ORDER[i]
+        armourParts[#armourParts + 1] =
+            (wallet.ownedArmour[key] or 0) .. " " ..
+            ArmourCatalog[key].label
+    end
+    local foodParts = {}
+    for i = 1, #FOOD_ORDER do
+        local key = FOOD_ORDER[i]
+        foodParts[#foodParts + 1] =
+            (wallet.ownedFood[key] or 0) .. " " ..
+            FoodCatalog[key].label
+    end
+    return "Gold: " .. playerGold(playerId) .. " | Ammo: " ..
+           table.concat(parts, ", ") .. " | Armour: " ..
+           table.concat(armourParts, ", ") .. " | Food: " ..
+           table.concat(foodParts, ", ")
+end
+
+-- ============================================================
+-- THE EVENTS — the network in the middle.
+-- RegisterNetEvent says "clients may call this name."
+-- Inside the handler, the global `source` is WHO asked:
+-- FiveM sets it per event, and the client cannot fake
+-- another player's id. Replies go back to that source
+-- only: TriggerClientEvent(name, target, ...).
+-- ============================================================
+RegisterNetEvent('shops:buyAmmo')
+AddEventHandler('shops:buyAmmo', function(ammoKey, amount)
+    local playerId = source
+    -- Where is this player REALLY standing? Read it here,
+    -- from their ped (their in-game body), never from the
+    -- event: event data comes from the client, coords
+    -- from the ped come from the game itself.
+    local coords = GetEntityCoords(GetPlayerPed(playerId))
+    -- This lesson's counter is Tanaz Ammo: ALL ammo.
+    local ok, message = buyAmmo(playerId, "tanazAmmo",
+                                ammoKey, amount, coords)
+    TriggerClientEvent('shops:result', playerId, message)
+end)
+
+RegisterNetEvent('shops:buyArmour')
+AddEventHandler('shops:buyArmour', function(armourKey, amount)
+    local playerId = source
+    local coords = GetEntityCoords(GetPlayerPed(playerId))
+    -- This counter is Bushido Supply: armour only.
+    local ok, message = buyArmour(playerId, "bushidoSupply",
+                                  armourKey, amount, coords)
+    TriggerClientEvent('shops:result', playerId, message)
+end)
+
+-- ============================================================
+-- THE MENU (Lesson 20) — the server builds it, the page
+-- just draws it. A menu is a snapshot: this vendor's
+-- buyable items, their prices, the LIVE shelf counts,
+-- and the asking player's gold. A vendor with nothing
+-- buyable returns nil — the client tells the player
+-- instead of opening an empty window.
+-- ============================================================
+function menuFor(playerId, vendorKey)
+    local vendor = CustomVendors[vendorKey]
+    if vendor == nil then
+        return nil
+    end
+    local wallet = getWallet(playerId)
+    local shelf = VendorStock[vendorKey] or {}
+    local items = {}
+
+    if vendorSellsCategory(vendor, "ammo") then
+        for i = 1, #AMMO_ORDER do
+            local key = AMMO_ORDER[i]
+            local item = AmmoCatalog[key]
+            items[#items + 1] = {
+                kind = "ammo", key = key, label = item.label,
+                detail = item.pricePerRound .. " gold / round",
+                price = item.pricePerRound,
+                stock = shelf[key] or 0,
+            }
+        end
+    end
+    if vendorSellsCategory(vendor, "armour") then
+        for i = 1, #ARMOUR_ORDER do
+            local key = ARMOUR_ORDER[i]
+            local item = ArmourCatalog[key]
+            items[#items + 1] = {
+                kind = "armour", key = key, label = item.label,
+                detail = item.protection .. " protection",
+                price = item.price,
+                stock = shelf[key] or 0,
+            }
+        end
+    end
+
+    if vendorSellsCategory(vendor, "food") then
+        -- A food menu lists only what THIS shop stocks:
+        -- its VendorCapacity entry is the carrying list
+        -- (Lesson 9's rule — one chain, one menu).
+        local cap = VendorCapacity[vendorKey] or {}
+        for i = 1, #FOOD_ORDER do
+            local key = FOOD_ORDER[i]
+            local item = FoodCatalog[key]
+            if cap[key] ~= nil then
+                local detail
+                if item.hunger ~= nil then
+                    detail = "+" .. item.hunger .. " hunger"
+                else
+                    detail = "+" .. item.thirst .. " thirst"
+                end
+                items[#items + 1] = {
+                    kind = "food", key = key, label = item.label,
+                    detail = detail,
+                    price = item.price,
+                    stock = shelf[key] or 0,
+                }
+            end
+        end
+    end
+
+    if vendorSellsCategory(vendor, "fuel") then
+        items[#items + 1] = {
+            kind = "fuel", key = "fuel", label = "Fuel",
+            detail = FUEL_PRICE .. " gold / unit - pumped into your vehicle",
+            price = FUEL_PRICE,
+            stock = shelf.fuel or 0,
+        }
+    end
+
+    if #items == 0 then
+        return nil
+    end
+    return {
+        vendorKey = vendorKey, vendor = vendor.label,
+        gold = playerGold(playerId), items = items,
+    }
+end
+
+RegisterNetEvent('shops:getMenu')
+AddEventHandler('shops:getMenu', function(vendorKey)
+    local playerId = source
+    local menu = menuFor(playerId, vendorKey)
+    if menu == nil then
+        local vendor = CustomVendors[vendorKey]
+        local label = "That shop"
+        if vendor ~= nil then
+            label = vendor.label
+        end
+        TriggerClientEvent('shops:result', playerId, label ..
+            " has no counter yet - coming in a later lesson.")
+    else
+        TriggerClientEvent('shops:menu', playerId, menu)
+    end
+end)
+
+-- A menu click. The page names a vendor — but the
+-- server trusts NOTHING about that: buyAmmo/buyArmour
+-- re-check the vendor, its sells list, the range (from
+-- the player's real position), the shelf, and the gold.
+-- A forged menu request fails exactly like a forged
+-- chat command. After the buy, a FRESH menu goes back
+-- so the open window shows the new gold + stock.
+RegisterNetEvent('shops:buyItem')
+AddEventHandler('shops:buyItem', function(vendorKey, kind, key, amount)
+    local playerId = source
+    local coords = GetEntityCoords(GetPlayerPed(playerId))
+    local ok, message
+    if kind == "ammo" then
+        ok, message = buyAmmo(playerId, vendorKey, key, amount, coords)
+    elseif kind == "armour" then
+        ok, message = buyArmour(playerId, vendorKey, key, amount, coords)
+    elseif kind == "food" then
+        ok, message = buyFood(playerId, vendorKey, key, amount, coords)
+    else
+        ok, message = false, "Unknown item kind: " .. tostring(kind)
+    end
+    TriggerClientEvent('shops:result', playerId, message)
+    local menu = menuFor(playerId, vendorKey)
+    if menu ~= nil then
+        TriggerClientEvent('shops:menu', playerId, menu)
+    end
+end)
+
+RegisterNetEvent('shops:buyFuel')
+AddEventHandler('shops:buyFuel', function(amount, tankLevel)
+    local playerId = source
+    local coords = GetEntityCoords(GetPlayerPed(playerId))
+    -- The pumps are Glizzys Depot's.
+    local ok, message = buyFuel(playerId, "glizzysDepot",
+                                amount, coords, tankLevel)
+    TriggerClientEvent('shops:result', playerId, message)
+    if ok then
+        -- Approved: NOW the client may pour it in.
+        TriggerClientEvent('shops:fuelUp', playerId, amount)
+    end
+end)
+
+RegisterNetEvent('shops:work')
+AddEventHandler('shops:work', function(jobKey)
+    local playerId = source
+    local coords = GetEntityCoords(GetPlayerPed(playerId))
+    local ok, message = startShift(playerId, jobKey, coords)
+    TriggerClientEvent('shops:result', playerId, message)
+end)
+
+RegisterNetEvent('shops:collect')
+AddEventHandler('shops:collect', function()
+    local playerId = source
+    local coords = GetEntityCoords(GetPlayerPed(playerId))
+    local ok, message = collectShift(playerId, coords)
+    TriggerClientEvent('shops:result', playerId, message)
+end)
+
+RegisterNetEvent('shops:useFood')
+AddEventHandler('shops:useFood', function(foodKey)
+    local playerId = source
+    local ok, message, needs = useFood(playerId, foodKey)
+    TriggerClientEvent('shops:result', playerId, message)
+    if needs ~= nil then
+        TriggerClientEvent('shops:needs', playerId, {
+            hunger = needs.hunger, thirst = needs.thirst,
+            healthTax = 0,
+        })
+    end
+end)
+
+RegisterNetEvent('shops:getNeeds')
+AddEventHandler('shops:getNeeds', function()
+    local playerId = source
+    local needs = getNeeds(playerId)
+    TriggerClientEvent('shops:result', playerId, needsLine(needs))
+    TriggerClientEvent('shops:needs', playerId, {
+        hunger = needs.hunger, thirst = needs.thirst,
+        healthTax = 0,
+    })
+end)
+
+RegisterNetEvent('shops:getWallet')
+AddEventHandler('shops:getWallet', function()
+    TriggerClientEvent('shops:wallet', source,
+                       walletSummary(source))
+end)
+
+-- Server console command: restock right now.
+-- source 0 is the console itself — players who try this
+-- in-game get told no. (Type it in the server console.)
+RegisterCommand('restocknow', function(src, args, raw)
+    if src == 0 then
+        restockAllVendors(RESTOCK_PERCENT)
+    else
+        print("[shops] restocknow is console-only.")
+    end
+end, false)
+
+-- The other two save points: a player leaving, and the
+-- resource shutting down cleanly. (playerDropped fires
+-- on the server when someone disconnects.)
+AddEventHandler('playerDropped', function(reason)
+    local key = playerKey(source)
+    PlayerSources[key] = nil  -- seat's empty: stop ticking them
+    PlayerShifts[key] = nil   -- Lesson 28: a dropped shift is gone
+    saveData()
+end)
+
+AddEventHandler('onResourceStop', function(resourceName)
+    if resourceName == RESOURCE_NAME then
+        saveData()
+        print("[shops] saved on shutdown.")
+    end
+end)
+
+-- ============================================================
+-- BOOT + THE TIMER THREAD.
+-- CreateThread starts a loop that runs alongside the
+-- game. Wait(TICK_MS) parks it — other code keeps
+-- running. This is Lesson 15's runCity(), grown up:
+-- each pass is one city hour; every RESTOCK_EVERY hours
+-- the 80% restock fires on its own.
+-- ============================================================
+loadData()  -- Lesson 18: yesterday's world first...
+restockAllVendors(RESTOCK_PERCENT)  -- ...then the 80% rule tops up (never drains)
+print("[shops] started. One city hour = " ..
+      (TICK_MS // 1000) .. "s; auto-restock every " ..
+      RESTOCK_EVERY .. " city hours.")
+
+CreateThread(function()
+    local sinceRestock = 0
+    while true do
+        Wait(TICK_MS)
+        cityBuys()
+        needsTick()  -- Lesson 26: the city gets hungry too
+        sinceRestock = sinceRestock + 1
+        if sinceRestock >= RESTOCK_EVERY then
+            print("[shops] auto-restock (timer):")
+            restockAllVendors(RESTOCK_PERCENT)
+            sinceRestock = 0
+        end
+    end
+end)
+
+================================================================================
+FILE: resources/vendors/vendors.lua
+================================================================================
+-- ============================================================
+-- vendors.lua — Lesson 5: vendors + buying ammo
+-- Built after inventory (1), cars (2), jobs (3), weapons (4).
+-- Plain Lua, no game-engine functions, no dependencies.
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. A vendor is a place: you can only buy while you're
+--      THERE. atVendor is one more slot the check looks at.
+--   2. Both sides of the counter move: your gold goes down
+--      and your ammo goes up — and the vendor's stock goes
+--      down. A buy is THREE moves, not two.
+--   3. Cost is price x amount: buying in bulk multiplies
+--      first, then the gold check uses the total.
+--
+-- This file stands alone so you can run it by itself. It
+-- picks up where Lesson 4 ended: gold = 600 (Lesson 1),
+-- ammo = 84 and pistolAmmo = 22 (after the Lesson 4 demo).
+-- Prices are the Lesson 1 shop prices: AR ammo 2 gold a
+-- round, pistol ammo 1 gold a round.
+-- ============================================================
+
+-- Your side of the counter
+gold = 600
+ammo = 84           -- AR rounds (Lesson 4 ended here)
+pistolAmmo = 22     -- pistol rounds (Lesson 4 ended here)
+
+-- Prices (from inventory.lua)
+ammoPrice = 2           -- per AR round
+pistolAmmoPrice = 1     -- per pistol round
+
+-- The vendor: the gun store, with its own stock slots
+atVendor = "none"       -- "none" or "gunStore"
+gunStoreArAmmo = 200    -- AR rounds on the shelf
+gunStorePistolAmmo = 100
+
+-- ============================================================
+-- GO TO A VENDOR — buying only works while you're there
+-- ============================================================
+function visitVendor(vendorName)
+    if vendorName == "gunStore" then
+        atVendor = "gunStore"
+        print("You walk into the gun store.")
+    else
+        print("No such vendor: " .. vendorName)
+    end
+end
+
+function leaveVendor()
+    atVendor = "none"
+    print("You leave the store.")
+end
+
+-- ============================================================
+-- BUY AMMO — check (there? stock? gold?) -> move x3 -> report
+-- ============================================================
+function buyAmmo(kind, amount)
+    if atVendor == "none" then
+        print("You're not at a vendor. Nobody here sells ammo.")
+    elseif kind == "ammo" then
+        local cost = amount * ammoPrice
+        if gunStoreArAmmo < amount then
+            print("The store only has " .. gunStoreArAmmo .. " AR rounds.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " rounds cost " .. cost .. ".")
+        else
+            gold = gold - cost
+            ammo = ammo + amount
+            gunStoreArAmmo = gunStoreArAmmo - amount
+            print("Bought " .. amount .. " AR rounds for " .. cost ..
+                  " gold. Ammo: " .. ammo .. " | Gold: " .. gold)
+        end
+    elseif kind == "pistolAmmo" then
+        local cost = amount * pistolAmmoPrice
+        if gunStorePistolAmmo < amount then
+            print("The store only has " .. gunStorePistolAmmo .. " pistol rounds.")
+        elseif gold < cost then
+            print("Not enough gold: " .. amount .. " rounds cost " .. cost .. ".")
+        else
+            gold = gold - cost
+            pistolAmmo = pistolAmmo + amount
+            gunStorePistolAmmo = gunStorePistolAmmo - amount
+            print("Bought " .. amount .. " pistol rounds for " .. cost ..
+                  " gold. Pistol ammo: " .. pistolAmmo .. " | Gold: " .. gold)
+        end
+    else
+        print("The store doesn't sell: " .. kind)
+    end
+end
+
+-- ============================================================
+-- DISPLAY — both sides of the counter
+-- ============================================================
+function showVendor()
+    print("At vendor: " .. atVendor ..
+          " | Store stock — AR rounds: " .. gunStoreArAmmo ..
+          ", pistol rounds: " .. gunStorePistolAmmo ..
+          " | Your gold: " .. gold ..
+          " | Your ammo: " .. ammo .. " / " .. pistolAmmo)
+end
+
+-- ============================================================
+-- TRY IT — try to buy from nowhere, then go shopping
+-- ============================================================
+buyAmmo("ammo", 10)        -- refused: not at a vendor
+visitVendor("gunStore")    -- walk in
+showVendor()               -- stock 200 / 100, your gold 600
+buyAmmo("ammo", 30)        -- 30 x 2 = 60 gold -> gold 540, ammo 114, shelf 170
+buyAmmo("pistolAmmo", 20)  -- 20 x 1 = 20 gold -> gold 520, pistolAmmo 42, shelf 80
+buyAmmo("pistolAmmo", 500) -- refused: only 80 on the shelf
+leaveVendor()              -- walk out
+showVendor()               -- the end state, both sides
+
+================================================================================
+FILE: resources/weapons/weapons.lua
+================================================================================
+-- ============================================================
+-- weapons.lua — Lesson 4: weapons
+-- Built after inventory (1), cars (2), and jobs (3).
+-- Plain Lua, no game-engine functions, no dependencies.
+--
+-- NEW IDEAS IN THIS LESSON
+--   1. One action, different slot: shoot() spends ammo from
+--      a DIFFERENT pool depending on which weapon is equipped
+--      — the elseif chain picks which slot moves.
+--   2. A bigger move: the AR fires a 3-round burst, so one
+--      shot moves ammo by 3, not 1 — and the check has to
+--      ask for 3, not 1.
+--
+-- This file stands alone so you can run it by itself. It
+-- reuses four things from inventory.lua with the same
+-- starting values: ar1Five = 1, pistol = 1, ammo = 90,
+-- pistolAmmo = 24.
+-- ============================================================
+
+-- From inventory.lua
+ar1Five = 1         -- AR-15s owned
+pistol = 1          -- pistols owned
+ammo = 90           -- AR rounds
+pistolAmmo = 24     -- pistol rounds
+
+-- The equipped weapon: one slot, holds a word
+equipped = "none"   -- "none", "pistol", or "ar1Five"
+
+-- ============================================================
+-- EQUIP — you can only hold what you own
+-- ============================================================
+function equipWeapon(weaponName)
+    if weaponName == "pistol" then
+        if pistol < 1 then
+            print("You don't own a pistol.")
+        else
+            equipped = "pistol"
+            print("Pistol equipped.")
+        end
+    elseif weaponName == "ar1Five" then
+        if ar1Five < 1 then
+            print("You don't own an AR-15.")
+        else
+            equipped = "ar1Five"
+            print("AR-15 equipped.")
+        end
+    else
+        print("No such weapon: " .. weaponName)
+    end
+end
+
+-- ============================================================
+-- SHOOT — check -> move -> report, per weapon
+-- Pistol: 1 round per shot. AR: 3-round burst.
+-- ============================================================
+function shoot()
+    if equipped == "none" then
+        print("No weapon equipped. Equip one first.")
+    elseif equipped == "pistol" then
+        if pistolAmmo < 1 then
+            print("Click. Pistol is out of ammo.")
+        else
+            pistolAmmo = pistolAmmo - 1
+            print("Bang! Pistol ammo: " .. pistolAmmo)
+        end
+    elseif equipped == "ar1Five" then
+        if ammo < 3 then
+            print("Click. Not enough ammo for a burst (needs 3).")
+        else
+            ammo = ammo - 3
+            print("Burst! AR ammo: " .. ammo)
+        end
+    end
+end
+
+-- ============================================================
+-- DISPLAY — print the weapon state
+-- ============================================================
+function showWeapons()
+    print("Equipped: " .. equipped ..
+          " | AR-15s: " .. ar1Five .. " (ammo: " .. ammo .. ")" ..
+          " | Pistols: " .. pistol .. " (ammo: " .. pistolAmmo .. ")")
+end
+
+-- ============================================================
+-- TRY IT — equip, shoot, switch, shoot again
+-- ============================================================
+showWeapons()          -- nothing equipped, ammo 90 / 24
+shoot()                -- refused: no weapon equipped
+equipWeapon("pistol")  -- own it -> equipped
+shoot()                -- pistol ammo 23
+shoot()                -- pistol ammo 22
+equipWeapon("ar1Five") -- switch to the AR
+shoot()                -- burst: AR ammo 87
+shoot()                -- burst: AR ammo 84
+showWeapons()          -- the end state, all in one place
