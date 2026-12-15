@@ -1,0 +1,695 @@
+{
+    "Auburn Ave|Downtown|Atlanta": {
+        "bbox": {
+            "maxX": 269.2,
+            "maxY": -1475.8,
+            "minX": 196.2,
+            "minY": -1500.5
+        },
+        "city": "Atlanta",
+        "crossings": [
+            "Highfield Park Drive"
+        ],
+        "groundZ": {
+            "max": 29.65,
+            "min": 29.63
+        },
+        "samples": 3,
+        "street": "Auburn Ave",
+        "zone": "Downtown"
+    },
+    "Auburn Ave|East Atlanta|Atlanta": {
+        "bbox": {
+            "maxX": 543.4,
+            "maxY": -1525.5,
+            "minX": 543.4,
+            "minY": -1525.5
+        },
+        "city": "Atlanta",
+        "crossings": [],
+        "groundZ": {
+            "max": 29.64,
+            "min": 29.64
+        },
+        "samples": 1,
+        "street": "Auburn Ave",
+        "zone": "East Atlanta"
+    },
+    "Central Ave|Downtown GeePee|GeePee": {
+        "bbox": {
+            "maxX": 339.4,
+            "maxY": 25.7,
+            "minX": 198.3,
+            "minY": -25.4
+        },
+        "city": "GeePee",
+        "crossings": [
+            "Main St"
+        ],
+        "groundZ": {
+            "max": 33.24,
+            "min": 32.56
+        },
+        "samples": 5,
+        "street": "Central Ave",
+        "zone": "Downtown GeePee"
+    },
+    "Chicago Ave|West Loop|Chicago": {
+        "bbox": {
+            "maxX": -335,
+            "maxY": 1524.4,
+            "minX": -335,
+            "minY": 1524.4
+        },
+        "city": "Chicago",
+        "crossings": [],
+        "groundZ": {
+            "max": 28.78,
+            "min": 28.78
+        },
+        "samples": 1,
+        "street": "Chicago Ave",
+        "zone": "West Loop"
+    },
+    "County Line Rd|Central Plains|Countryside": {
+        "bbox": {
+            "maxX": 744.1,
+            "maxY": 303.9,
+            "minX": 722.7,
+            "minY": 274.5
+        },
+        "city": "Countryside",
+        "crossings": [],
+        "groundZ": {
+            "max": 46.86,
+            "min": 46.24
+        },
+        "samples": 5,
+        "street": "County Line Rd",
+        "zone": "Central Plains"
+    },
+    "Dearborn St|South Loop|Chicago": {
+        "bbox": {
+            "maxX": -6,
+            "maxY": 1156.6,
+            "minX": -10.9,
+            "minY": 1097.6
+        },
+        "city": "Chicago",
+        "crossings": [
+            "Highway 55",
+            "Roosevelt Rd"
+        ],
+        "groundZ": {
+            "max": 31.63,
+            "min": 30.74
+        },
+        "samples": 2,
+        "street": "Dearborn St",
+        "zone": "South Loop"
+    },
+    "Dearborn St|The Loop|Chicago": {
+        "bbox": {
+            "maxX": 25.1,
+            "maxY": 1466.1,
+            "minX": 25.1,
+            "minY": 1466.1
+        },
+        "city": "Chicago",
+        "crossings": [],
+        "groundZ": {
+            "max": 28.64,
+            "min": 28.64
+        },
+        "samples": 1,
+        "street": "Dearborn St",
+        "zone": "The Loop"
+    },
+    "Depot St|Downtown GeePee|GeePee": {
+        "bbox": {
+            "maxX": 452.4,
+            "maxY": 135.4,
+            "minX": 265.8,
+            "minY": 94.3
+        },
+        "city": "GeePee",
+        "crossings": [
+            "Elm St",
+            "Prairie Ave"
+        ],
+        "groundZ": {
+            "max": 33.18,
+            "min": 32.76
+        },
+        "samples": 3,
+        "street": "Depot St",
+        "zone": "Downtown GeePee"
+    },
+    "Edgewood Ave|Downtown|Atlanta": {
+        "bbox": {
+            "maxX": 213.2,
+            "maxY": -1274.2,
+            "minX": 83.6,
+            "minY": -1303.5
+        },
+        "city": "Atlanta",
+        "crossings": [
+            "Highfield Park Drive"
+        ],
+        "groundZ": {
+            "max": 29.47,
+            "min": 29.43
+        },
+        "samples": 4,
+        "street": "Edgewood Ave",
+        "zone": "Downtown"
+    },
+    "Edgewood Ave|East Atlanta|Atlanta": {
+        "bbox": {
+            "maxX": 521.5,
+            "maxY": -1274.6,
+            "minX": 333.4,
+            "minY": -1324.9
+        },
+        "city": "Atlanta",
+        "crossings": [],
+        "groundZ": {
+            "max": 29.55,
+            "min": 29.48
+        },
+        "samples": 2,
+        "street": "Edgewood Ave",
+        "zone": "East Atlanta"
+    },
+    "Elm St|Downtown GeePee|GeePee": {
+        "bbox": {
+            "maxX": 267.4,
+            "maxY": 165.9,
+            "minX": 224.1,
+            "minY": 55.2
+        },
+        "city": "GeePee",
+        "crossings": [
+            "Depot St"
+        ],
+        "groundZ": {
+            "max": 33.7,
+            "min": 33.07
+        },
+        "samples": 3,
+        "street": "Elm St",
+        "zone": "Downtown GeePee"
+    },
+    "Fuugee Summit Rd|Fuugee Foothills|Mt. Fuugee": {
+        "bbox": {
+            "maxX": -381.1,
+            "maxY": 272.4,
+            "minX": -381.1,
+            "minY": 272.4
+        },
+        "city": "Mt. Fuugee",
+        "crossings": [],
+        "groundZ": {
+            "max": 210.67,
+            "min": 210.67
+        },
+        "samples": 1,
+        "street": "Fuugee Summit Rd",
+        "zone": "Fuugee Foothills"
+    },
+    "Fuugee Summit Rd|Fuugee Slopes|Mt. Fuugee": {
+        "bbox": {
+            "maxX": -521,
+            "maxY": 290,
+            "minX": -718.3,
+            "minY": 201.9
+        },
+        "city": "Mt. Fuugee",
+        "crossings": [],
+        "groundZ": {
+            "max": 505.6,
+            "min": 355.13
+        },
+        "samples": 3,
+        "street": "Fuugee Summit Rd",
+        "zone": "Fuugee Slopes"
+    },
+    "Fuugee Summit Rd|Summit|Mt. Fuugee": {
+        "bbox": {
+            "maxX": -752.8,
+            "maxY": 290,
+            "minX": -994.9,
+            "minY": 288.1
+        },
+        "city": "Mt. Fuugee",
+        "crossings": [],
+        "groundZ": {
+            "max": 630.98,
+            "min": 598.36
+        },
+        "samples": 2,
+        "street": "Fuugee Summit Rd",
+        "zone": "Summit"
+    },
+    "Highfield Park Drive|Downtown|Atlanta": {
+        "bbox": {
+            "maxX": 225.1,
+            "maxY": -1186.6,
+            "minX": 174.2,
+            "minY": -1546.4
+        },
+        "city": "Atlanta",
+        "crossings": [
+            "Auburn Ave",
+            "Edgewood Ave"
+        ],
+        "groundZ": {
+            "max": 29.71,
+            "min": 29.42
+        },
+        "samples": 11,
+        "street": "Highfield Park Drive",
+        "zone": "Downtown"
+    },
+    "Highfield Park Drive|Midtown|Atlanta": {
+        "bbox": {
+            "maxX": 220,
+            "maxY": -833.5,
+            "minX": 187.6,
+            "minY": -1126.2
+        },
+        "city": "Atlanta",
+        "crossings": [
+            "Ponce de Leon Ave"
+        ],
+        "groundZ": {
+            "max": 29.75,
+            "min": 29.42
+        },
+        "samples": 5,
+        "street": "Highfield Park Drive",
+        "zone": "Midtown"
+    },
+    "Highfield Park Drive|Southside|Atlanta": {
+        "bbox": {
+            "maxX": 208.1,
+            "maxY": -1674.5,
+            "minX": 184.2,
+            "minY": -1770.4
+        },
+        "city": "Atlanta",
+        "crossings": [
+            "MLK Jr Dr"
+        ],
+        "groundZ": {
+            "max": 30,
+            "min": 29.88
+        },
+        "samples": 3,
+        "street": "Highfield Park Drive",
+        "zone": "Southside"
+    },
+    "Highway 55|Central Plains|Countryside": {
+        "bbox": {
+            "maxX": 328.5,
+            "maxY": 341.2,
+            "minX": 328.5,
+            "minY": 341.2
+        },
+        "city": "Countryside",
+        "crossings": [],
+        "groundZ": {
+            "max": 45.75,
+            "min": 45.75
+        },
+        "samples": 1,
+        "street": "Highway 55",
+        "zone": "Central Plains"
+    },
+    "Highway 55|North Countryside|Countryside": {
+        "bbox": {
+            "maxX": 221.6,
+            "maxY": 955.5,
+            "minX": 78.5,
+            "minY": 614.3
+        },
+        "city": "Countryside",
+        "crossings": [],
+        "groundZ": {
+            "max": 41.82,
+            "min": 33.81
+        },
+        "samples": 3,
+        "street": "Highway 55",
+        "zone": "North Countryside"
+    },
+    "Lake Shore Dr|Gold Coast|Chicago": {
+        "bbox": {
+            "maxX": 417.7,
+            "maxY": 1368.2,
+            "minX": 417.7,
+            "minY": 1368.2
+        },
+        "city": "Chicago",
+        "crossings": [
+            "Madison St"
+        ],
+        "groundZ": {
+            "max": 29.23,
+            "min": 29.23
+        },
+        "samples": 1,
+        "street": "Lake Shore Dr",
+        "zone": "Gold Coast"
+    },
+    "Lake Shore Dr|South Loop|Chicago": {
+        "bbox": {
+            "maxX": 394.4,
+            "maxY": 1238.9,
+            "minX": 374,
+            "minY": 1108
+        },
+        "city": "Chicago",
+        "crossings": [
+            "Roosevelt Rd"
+        ],
+        "groundZ": {
+            "max": 29.8,
+            "min": 29.42
+        },
+        "samples": 3,
+        "street": "Lake Shore Dr",
+        "zone": "South Loop"
+    },
+    "MLK Jr Dr|Southside|Atlanta": {
+        "bbox": {
+            "maxX": 252.5,
+            "maxY": -1674.9,
+            "minX": 184.9,
+            "minY": -1725.3
+        },
+        "city": "Atlanta",
+        "crossings": [
+            "Highfield Park Drive"
+        ],
+        "groundZ": {
+            "max": 29.98,
+            "min": 29.89
+        },
+        "samples": 3,
+        "street": "MLK Jr Dr",
+        "zone": "Southside"
+    },
+    "Madison St|Gold Coast|Chicago": {
+        "bbox": {
+            "maxX": 411.4,
+            "maxY": 1339.3,
+            "minX": 411.4,
+            "minY": 1339.3
+        },
+        "city": "Chicago",
+        "crossings": [
+            "Lake Shore Dr"
+        ],
+        "groundZ": {
+            "max": 29.26,
+            "min": 29.26
+        },
+        "samples": 1,
+        "street": "Madison St",
+        "zone": "Gold Coast"
+    },
+    "Magnolia Ave|East Atlanta|Atlanta": {
+        "bbox": {
+            "maxX": 425.9,
+            "maxY": -1114.3,
+            "minX": 388.9,
+            "minY": -1217.9
+        },
+        "city": "Atlanta",
+        "crossings": [
+            "Ponce de Leon Ave"
+        ],
+        "groundZ": {
+            "max": 29.59,
+            "min": 29.54
+        },
+        "samples": 2,
+        "street": "Magnolia Ave",
+        "zone": "East Atlanta"
+    },
+    "Magnolia Ave|Southside|Atlanta": {
+        "bbox": {
+            "maxX": 374.1,
+            "maxY": -1640.7,
+            "minX": 374.1,
+            "minY": -1640.7
+        },
+        "city": "Atlanta",
+        "crossings": [],
+        "groundZ": {
+            "max": 29.86,
+            "min": 29.86
+        },
+        "samples": 1,
+        "street": "Magnolia Ave",
+        "zone": "Southside"
+    },
+    "Main St|Downtown GeePee|GeePee": {
+        "bbox": {
+            "maxX": 335.5,
+            "maxY": 54.4,
+            "minX": 324.9,
+            "minY": -21.7
+        },
+        "city": "GeePee",
+        "crossings": [
+            "Highway 55"
+        ],
+        "groundZ": {
+            "max": 32.75,
+            "min": 32.56
+        },
+        "samples": 3,
+        "street": "Main St",
+        "zone": "Downtown GeePee"
+    },
+    "Michigan Ave|West Loop|Chicago": {
+        "bbox": {
+            "maxX": -374.5,
+            "maxY": 1674.9,
+            "minX": -374.5,
+            "minY": 1674.9
+        },
+        "city": "Chicago",
+        "crossings": [],
+        "groundZ": {
+            "max": 28.08,
+            "min": 28.08
+        },
+        "samples": 1,
+        "street": "Michigan Ave",
+        "zone": "West Loop"
+    },
+    "Mountain Access Rd|Central Plains|Countryside": {
+        "bbox": {
+            "maxX": -66.3,
+            "maxY": 274.5,
+            "minX": -66.3,
+            "minY": 274.5
+        },
+        "city": "Countryside",
+        "crossings": [],
+        "groundZ": {
+            "max": 63.46,
+            "min": 63.46
+        },
+        "samples": 1,
+        "street": "Mountain Access Rd",
+        "zone": "Central Plains"
+    },
+    "Mountain Access Rd|Fuugee Foothills|Mt. Fuugee": {
+        "bbox": {
+            "maxX": -245.9,
+            "maxY": 325.1,
+            "minX": -245.9,
+            "minY": 325.1
+        },
+        "city": "Mt. Fuugee",
+        "crossings": [],
+        "groundZ": {
+            "max": 125.19,
+            "min": 125.19
+        },
+        "samples": 1,
+        "street": "Mountain Access Rd",
+        "zone": "Fuugee Foothills"
+    },
+    "North Ave|East Atlanta|Atlanta": {
+        "bbox": {
+            "maxX": 319.7,
+            "maxY": -924.8,
+            "minX": 319.7,
+            "minY": -924.8
+        },
+        "city": "Atlanta",
+        "crossings": [],
+        "groundZ": {
+            "max": 29.77,
+            "min": 29.77
+        },
+        "samples": 1,
+        "street": "North Ave",
+        "zone": "East Atlanta"
+    },
+    "North Ave|Midtown|Atlanta": {
+        "bbox": {
+            "maxX": 110.9,
+            "maxY": -874.7,
+            "minX": 110.9,
+            "minY": -874.7
+        },
+        "city": "Atlanta",
+        "crossings": [],
+        "groundZ": {
+            "max": 29.51,
+            "min": 29.51
+        },
+        "samples": 1,
+        "street": "North Ave",
+        "zone": "Midtown"
+    },
+    "Ponce de Leon Ave|Midtown|Atlanta": {
+        "bbox": {
+            "maxX": 220.5,
+            "maxY": -1075.5,
+            "minX": 163.2,
+            "minY": -1125.6
+        },
+        "city": "Atlanta",
+        "crossings": [
+            "Highfield Park Drive"
+        ],
+        "groundZ": {
+            "max": 29.44,
+            "min": 29.41
+        },
+        "samples": 5,
+        "street": "Ponce de Leon Ave",
+        "zone": "Midtown"
+    },
+    "Power St|Downtown|Atlanta": {
+        "bbox": {
+            "maxX": 0,
+            "maxY": -1299.1,
+            "minX": 0,
+            "minY": -1299.1
+        },
+        "city": "Atlanta",
+        "crossings": [
+            "Edgewood Ave"
+        ],
+        "groundZ": {
+            "max": 29.43,
+            "min": 29.43
+        },
+        "samples": 1,
+        "street": "Power St",
+        "zone": "Downtown"
+    },
+    "Prairie Ave|Downtown GeePee|GeePee": {
+        "bbox": {
+            "maxX": 449.5,
+            "maxY": 120.9,
+            "minX": 449.5,
+            "minY": 120.9
+        },
+        "city": "GeePee",
+        "crossings": [
+            "Depot St"
+        ],
+        "groundZ": {
+            "max": 32.78,
+            "min": 32.78
+        },
+        "samples": 1,
+        "street": "Prairie Ave",
+        "zone": "Downtown GeePee"
+    },
+    "Roosevelt Rd|South Loop|Chicago": {
+        "bbox": {
+            "maxX": 396.3,
+            "maxY": 1175.8,
+            "minX": -15.9,
+            "minY": 1134.6
+        },
+        "city": "Chicago",
+        "crossings": [
+            "Dearborn St",
+            "Lake Shore Dr",
+            "Wabash Ave"
+        ],
+        "groundZ": {
+            "max": 31.14,
+            "min": 29.6
+        },
+        "samples": 5,
+        "street": "Roosevelt Rd",
+        "zone": "South Loop"
+    },
+    "State St|The Loop|Chicago": {
+        "bbox": {
+            "maxX": -175.9,
+            "maxY": 1493.2,
+            "minX": -175.9,
+            "minY": 1493.2
+        },
+        "city": "Chicago",
+        "crossings": [],
+        "groundZ": {
+            "max": 28.66,
+            "min": 28.66
+        },
+        "samples": 1,
+        "street": "State St",
+        "zone": "The Loop"
+    },
+    "Wabash Ave|South Loop|Chicago": {
+        "bbox": {
+            "maxX": 201.7,
+            "maxY": 1151.8,
+            "minX": 190.1,
+            "minY": 1076.8
+        },
+        "city": "Chicago",
+        "crossings": [
+            "Roosevelt Rd"
+        ],
+        "groundZ": {
+            "max": 30.18,
+            "min": 29.76
+        },
+        "samples": 2,
+        "street": "Wabash Ave",
+        "zone": "South Loop"
+    },
+    "Wabash Ave|The Loop|Chicago": {
+        "bbox": {
+            "maxX": 225.1,
+            "maxY": 1388.4,
+            "minX": 225.1,
+            "minY": 1388.4
+        },
+        "city": "Chicago",
+        "crossings": [
+            "Madison St"
+        ],
+        "groundZ": {
+            "max": 28.95,
+            "min": 28.95
+        },
+        "samples": 1,
+        "street": "Wabash Ave",
+        "zone": "The Loop"
+    }
+}

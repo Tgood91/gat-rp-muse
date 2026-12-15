@@ -1,0 +1,20 @@
+{
+  "description": "CalgaryGTA core in TypeScript \u2014 port of the 2026-12-13 Lua paste. Data -> plain TS, logic -> pure core, FiveM natives/exports -> adapter seam.",
+  "exports": {
+    ".": "./src/index.ts",
+    "./adapter": "./src/adapter.ts",
+    "./core": "./src/core.ts",
+    "./data": "./src/data.ts",
+    "./registry": "./src/registry.ts",
+    "./types": "./src/types.ts",
+    "./zones": "./src/zones.ts",
+    "./menu": "./src/menu.ts"
+  },
+  "name": "@gta-rp/calgary-gta",
+  "private": true,
+  "scripts": {
+    "test": "node --test 'test/*.test.ts'"
+  },
+  "type": "module",
+  "version": "0.1.0"
+}

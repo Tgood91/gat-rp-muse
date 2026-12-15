@@ -1,0 +1,24 @@
+import express from "express";
+import { env, requireEnv } from "./env.js";
+import { authRouter } from "./routes/auth.js";
+import { playerRouter } from "./routes/player.js";
+import { economyRouter } from "./routes/economy.js";
+import { jobsRouter } from "./routes/jobs.js";
+import { vehiclesRouter } from "./routes/vehicles.js";
+import { verificationRouter } from "./routes/verification.js";
+import { telemetryRouter } from "./routes/telemetry.js";
+import { payRouter } from "./routes/pay.js";
+requireEnv();
+const app = express();
+app.use(express.json({ limit: "64kb" }));
+app.get("/api/health", (_req, res) => res.json({ ok: true, game: "calgary-gta" }));
+app.use("/api/auth", authRouter);
+app.use("/api/player", playerRouter);
+app.use("/api/economy", economyRouter);
+app.use("/api/jobs", jobsRouter);
+app.use("/api/vehicles", vehiclesRouter);
+app.use("/api/verification", verificationRouter);
+app.use("/api/telemetry", telemetryRouter);
+app.use("/api/pay", payRouter);
+// TODO: worker/simulation tick (traffic, cops, paychecks) — separate process entry.
+app.listen(env.port, () => console.log(`calgary-gta server :${env.port}`));

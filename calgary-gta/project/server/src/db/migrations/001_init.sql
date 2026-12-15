@@ -1,0 +1,2 @@
+-- TODO: migration runner. For now: psql $DATABASE_URL -f src/db/schema.sql
+-- 001 = schema.sql v1 (players, street_log, sessions).

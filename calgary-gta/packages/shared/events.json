@@ -1,0 +1,12 @@
+{
+  "playerLoaded": "gta:player:loaded",
+  "playerSpawned": "gta:player:spawned",
+  "moneyChanged": "gta:economy:moneyChanged",
+  "jobChanged": "gta:jobs:changed",
+  "inventoryChanged": "gta:inventory:changed",
+  "inventorySync": "gta:inventory:sync",
+  "cityChanged": "gta:world:cityChanged",
+  "vehicleSpawned": "gta:vehicles:spawned",
+  "nuiMessage": "gta:nui:message",
+  "apiRequest": "gta:core:apiRequest"
+}
