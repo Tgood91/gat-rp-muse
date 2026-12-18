@@ -48,7 +48,7 @@ First exported 2026-12-14; this README updated 2026-12-18.
   (cities, jobs, vendors, ops, vehicles, gatekeepers), 22/22 tests.
 - `packages/game-data/` — shared game data port (cities/jobs/items/
   vehicles/points/tuning), 8/8 tests.
-- `packages/roads-mapper/` — street/zone mapper core + FiveM adapter,
+- `packages/roads-mapper/` — street/zone mapper core + adapter seam,
   7/7 tests.
 - `packages/shared/` — shared mirror used by the ports.
 - `data/` — Gemini map export, vehicles+weapons Lua, verification log.

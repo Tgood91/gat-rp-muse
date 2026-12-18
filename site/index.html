@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calgary GTA — Shops (standalone)</title>
+<style>
+ body{font-family:system-ui,sans-serif;background:#101418;color:#e8edf2;margin:0;padding:16px}
+ h1{font-size:20px} .bar{display:flex;gap:16px;flex-wrap:wrap;margin:12px 0}
+ .card{background:#1a2129;border:1px solid #2b3542;border-radius:12px;padding:14px;margin:12px 0}
+ button{background:#f5b301;border:0;border-radius:8px;padding:8px 12px;font-weight:600;cursor:pointer}
+ button:disabled{opacity:.4} input{width:64px;padding:6px;border-radius:6px;border:1px solid #2b3542;background:#101418;color:#e8edf2}
+ table{width:100%;border-collapse:collapse} td,th{padding:6px 4px;text-align:left;border-bottom:1px solid #242e3a}
+ #msg{min-height:1.4em;color:#ffd75e}
+</style></head><body>
+<h1>🛒 Calgary GTA — Shops</h1>
+<p>Standalone site on the shops SDK. No server — your save lives in this browser.</p>
+<div class="bar"><span id="wallet"></span><span id="needs"></span><span id="clock"></span>
+<button id="hour">Pass 1 city hour</button><button id="reset">Reset save</button></div>
+<p id="msg"></p><div id="vendors"></div>
+<div class="card"><h2>Jobs</h2><div id="jobs"></div></div>
+<div class="card"><h2>You own</h2><div id="owned"></div></div>
+<script type="module">
+import { CATALOG, VENDORS, JOBS, newState, buy, eat, workShift, cityHour } from "../sdk/shops.js";
+let state;
+try { state = JSON.parse(localStorage.getItem("calgary-gta-shops")) || newState(); }
+catch { state = newState(); }
+const $ = id => document.getElementById(id);
+function save(){ localStorage.setItem("calgary-gta-shops", JSON.stringify(state)); }
+function render(msg=""){
+  $("msg").textContent = msg;
+  $("wallet").textContent = `💰 ${state.gold} gold`;
+  $("needs").textContent = `🍗 ${state.hunger}  💧 ${state.thirst}`;
+  $("clock").textContent = `🕐 City hour ${state.hour}`;
+  $("vendors").innerHTML = Object.entries(VENDORS).map(([vk,v]) => `
+    <div class="card"><h2>${v.label}</h2><table>
+    ${Object.keys(v.capacity).map(ik => `<tr><td>${CATALOG[ik].label}</td>
+      <td>${CATALOG[ik].price}g</td><td>stock ${state.stock[vk]?.[ik] ?? 0}</td>
+      <td><input id="amt-${vk}-${ik}" type="number" value="1" min="1"></td>
+      <td><button data-buy="${vk}|${ik}">Buy</button></td></tr>`).join("")}
+    </table></div>`).join("");
+  $("jobs").innerHTML = Object.entries(JOBS).map(([jk,j]) =>
+    `<p>${j.label} — ${j.place} — ${j.pay}g/shift <button data-job="${jk}">Work shift</button></p>`).join("");
+  const owned = Object.entries(state.owned).filter(([,n]) => n > 0);
+  $("owned").innerHTML = owned.length ? owned.map(([ik,n]) =>
+    `<p>${CATALOG[ik].label} × ${n} ${CATALOG[ik].kind==="food" ? `<button data-eat="${ik}">Eat/drink</button>` : ""}</p>`).join("")
+    : "<p>Nothing yet.</p>";
+  document.querySelectorAll("[data-buy]").forEach(b => b.onclick = () => {
+    const [vk,ik] = b.dataset.buy.split("|");
+    render(buy(state, vk, ik, Number($(`amt-${vk}-${ik}`).value)).message); save(); });
+  document.querySelectorAll("[data-job]").forEach(b => b.onclick = () => { render(workShift(state, b.dataset.job).message); save(); });
+  document.querySelectorAll("[data-eat]").forEach(b => b.onclick = () => { render(eat(state, b.dataset.eat).message); save(); });
+}
+$("hour").onclick = () => { cityHour(state); render("An hour passes. The city buys too."); save(); };
+$("reset").onclick = () => { state = newState(); render("Fresh save: 6000 gold, shelves at 80%."); save(); };
+render(); save();
+</script></body></html>

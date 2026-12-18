@@ -15,6 +15,9 @@ resources/
   maps/        locations, coordinates, travel (Lesson 7)
   needs/       health, hunger + thirst (Lesson 8)
   custom/      custom content registries + wiring (Lessons 13–14)
+sdk/           standalone shops SDK (plain JS, no server)
+site/          plain site built on the SDK — open in a browser
+calgary-gta/   Calgary GTA 403/YYC code export
 ```
 
 Coming later: maps. Rule of the repo: a folder is only created when its
@@ -53,29 +56,26 @@ lesson has real code — no empty lessons.
   - `wired_systems.lua` — the older systems read the registries: a category map (`Registries`) lets one `buyFromVendor()` sell armour, firearms, and ammo; `VendorStock` tracks what each vendor actually has (separate from what it *can* sell); `stockCustomAmmo()` restocks vendor shelves; and Lesson 11's importer reads `CustomVehicles` via `importCustomVehicle()`. Adds Bushido Supply (a gear vendor at the gun store) and Tanaz Ammo (all ammo: base types merged with the custom ones in one `AmmoCatalog`), plus `restockAllVendors(80)` — every vendor's shelves topped UP TO 80% of capacity (fills only, never drains).
 - **Lesson 15 — Restock timer** (`resources/custom/`)
   - `restock_timer.lua` — the 80% rule on a clock: a tick loop (`runCity`) where each pass is one game hour, a `Demand` rate table drains every shelf (the city buys too; `math.min` keeps a shelf from selling below zero), and a counter fires `restockAllVendors(80)` by itself every 4 hours — no human call. Shelves saw-tooth: drain, drain, drain, snap back to 80%.
-- **Lesson 16 — First FiveM resource** (`resources/shops/`)
-  - `fxmanifest.lua`, `server.lua`, `client.lua` — the vendor system as a real FiveM resource: the server owns vendors, stock, per-player wallets, and the restock timer (a `CreateThread` loop; 1 city hour = 60s so you can watch it); the client only asks. `/buyammo pistolAmmo 20` sends an event, the server re-checks everything (a modded client can't be trusted) and replies with the result; `/wallet` reports gold + owned ammo; `restocknow` in the server console forces the 80% restock.
-- **Lesson 17 — You have to be there** (`resources/shops/`)
-  - Adds `config.lua` (a shared script: loads on server AND clients — public data only) holding each vendor's real Los Santos location (Ammu-Nations, a gas station, a 24/7) and a 5m buy range. The server now reads the buyer's position from their ped and refuses buys from out of range — coords never come from the client. Client gains one map blip per vendor, `/whereami` (nearest shop + distance), and `/coords` (a dev tool for placing shops: stand somewhere, capture the numbers, paste them into the config).
-- **Lesson 18 — It survives a restart** (`resources/shops/`)
-  - Persistence: wallets + stock are JSON-encoded into `data.json` in the resource folder (`SaveResourceFile`) and loaded at boot, before the 80% top-up. Wallets are re-keyed from `source` (a per-session seat number) to the player's license identifier, so the same player finds their wallet after reconnecting. Saves fire when money moves (a buy), when a player leaves, and at resource shutdown. JSON numbers come back as decimals, so every count is floored back to a whole number on load.
-- **Lesson 19 — Bushido Supply's counter** (`resources/shops/`)
-  - `buyArmour` + `/buyarmor <lowArmor|mediumArmor|maxArmor>`: Bushido Supply sells its three armour tiers (Low 200g/25 protection, Medium 450g/50, Max 800g/100) through the same check → move → report recipe — flat prices instead of per-round, purchases tracked in `ownedArmour`, saved like everything else. The Lesson 17 range check is extracted into a shared `rangeCheck()` both counters use, and Bushido's shelves are trimmed to armour only (no phantom firearm/ammo stock it no longer sells).
-- **Lesson 20 — A real shop menu (NUI)** (`resources/shops/`)
-  - `html/index.html` is a proper shop window: stand at a shop, press **E** (or `/shop`), and it opens with that vendor's prices, live stock, and your gold. The server *builds* the menu (`menuFor` — the page holds no data of its own) and menu clicks return as `shops:buyItem`, landing in the same `buyAmmo`/`buyArmour` server checks — so a forged menu request fails exactly like a forged chat command (verified). After each buy the server sends a fresh menu, so gold and stock update in the window. The food shops (Glizzys, Tummy Express) answer "no counter yet" until their food lesson. The chat commands remain as a fallback; the menu is now the front door.
-- **Lesson 24 — Food counters** (`resources/shops/`) — re-shipped clean under the one-at-a-time plan (originally built as Lesson 21; its stacked PR was closed unmerged)
-  - Glizzys Depot (Glizzy Dogs + Water) and Tanaz-tummy Express (Beans + Energy Drinks) sell for real: a `FoodCatalog` (Lesson 1 prices; Lesson 8's hunger/thirst values carried as data for a future needs system), `buyFood` running the same recipe a third time, purchases in `ownedFood` (shown in `/wallet`, saved across restarts), menus listing only what each shop actually stocks, and `/buyfood` as the chat form. The two vendors' `sells` lists are normalized to the category form (`{ "food" }`) the ammo/armour counters already use — they previously listed item names in Lesson 9 style. Glizzys' fuel shelf (capacity/demand) is untouched: fuel has no counter yet.
-- **Lesson 25 — Framework wiring: the money bridge** (`resources/shops/`) — re-shipped clean under the one-at-a-time plan (originally built as Lesson 22; its stacked PR was closed unmerged)
-  - New `framework.lua` loads before the server and exposes one door — `Fw.GetMoney / RemoveMoney / AddMoney` — with three rooms behind it, picked by `Config.Framework` in config.lua: `"standalone"` (our own wallets, the default; nothing changes), `"esx"` (ESX cash via `es_extended`'s shared object), `"qbcore"` (QBCore cash via `qb-core`). Every counter, the menu, and `/wallet` now read and move gold *only* through the bridge. Under a framework, the framework owns the money: saves store items only (a restart can never resurrect stale gold) and loads never restore our gold. Scope is money only — items still live in our wallets under every mode; bridging framework inventories is a later lesson (framework item lists must define our keys first). Verified in the harness against simulated ESX and QBCore objects in all three modes.
-- **Lesson 26 — Needs: hunger + thirst** (`resources/shops/`) — re-shipped clean under the one-at-a-time plan (originally built as Lesson 23; its stacked PR was closed unmerged). Diff-checked before pushing: 127 lines added to server.lua with a single restructured line (playerKey now records the player's seat), 65 added to client.lua with none removed
-- **Lesson 27 — Fuel counter** (`resources/shops/`)
-  - The last unbuyable shelf sells: Glizzys Depot's pumps. `/buyfuel <amount>` (or the menu's Fuel row) pumps into the tank of the vehicle you're sitting in, at Lesson 7's 2 gold/unit with its 100 tank cap. Fuel introduces a new pattern — **ask, approval, then pour**: the tank level exists only on the client, so the ask carries the client's reading; the server *bounds* it (a number, 0–100, purchase ≤ room implied) and checks range, shelf, and gold through the bridge, and only on approval does the client actually pour (`shops:fuelUp`). A lying client can at worst overfill a tank it paid to fill — shelf and gold are always exact. Fuel is never stored in a wallet; it leaves the shelf and enters the tank.
-- **Lesson 28 — Jobs: earn at a spot** (`resources/shops/`)
-  - The counters' mirror image: instead of spending gold at a spot, you earn it there. Lesson 3's three jobs return at real map spots (`Config.Jobs` in config.lua — mechanic at LS Customs, 80/shift; taxi at Downtown Cab Co., 40; delivery at Post OP Depot, 100 — Lesson 3 pays unchanged), each with a client blip. Tanner added three more before the merge, at per-hour pays (a shift is one city hour, so per-hour = per-shift): police officer at Mission Row Police Station, 25; sign spinner at Legion Square, 10; tech mogul at Maze Bank Tower, 50. `/work <job>` at the spot starts a shift: the server stamps the start on its own clock (`GetGameTimer`, 60-second shifts) and holds the one open shift per player. `/collect` at the same spot checks the stamp — early, wrong-spot, double, and not-on-a-shift collects are all refused — and pays through the Lesson 25 bridge (`Fw.AddMoney`, its first real use; every earlier flow only removed money). Shifts are not persisted: disconnect mid-shift and it's gone. Diff vs Lesson 27 is additions apart from the two job-name lists (usage/refusal lines) and the manifest version/description; harness 13/13 — the Lesson 3 jobs pay out to exactly 6220 gold from the 6000 start, Tanner's three on top reach 6305.
-  - Lesson 8's vitals as a live system: the server owns per-player hunger/thirst (start 100), draining each city hour at Lesson 8's rates (−10 hunger, −15 thirst) for online players only; a stat at zero taxes health 5/hour *per empty stat*, decided server-side and applied client-side (a ped's health lives on the player's machine), floored so starvation alone never kills. `/eat` and `/drink` spend `ownedFood` using the FoodCatalog's idle hunger/thirst values; `/needs` reports levels and a client HUD line tracks them. Needs persist in `data.json` alongside wallets/stock — in *every* framework mode, since money may be the framework's but hunger is ours.
+
+- **Lessons 16–28 — the shops system, now standalone** (`sdk/` + `site/`)
+  The vendor system those lessons built — Tanaz Ammo, Bushido Supply,
+  Glizzys Depot, Tanaz-tummy Express, wallets, stock, demand, the 80%
+  restock timer, armour/food/fuel counters, needs, and jobs — no longer
+  needs any game server. It lives as a plain JavaScript SDK
+  (`sdk/shops.js`, see `sdk/README.md`) and a plain site built on it
+  (`site/index.html` — open it in a browser, save lives in localStorage).
+  Same rules as the lessons: check → move → report, shelves top up to
+  80% (fills only), the city buys while you shop, Lesson 1 prices,
+  Lesson 3 job pays. The old server version is preserved on the
+  `archive/fivem-server` branch.
+
+## Calgary GTA
+
+`calgary-gta/` holds the Calgary GTA 403/YYC code export — standalone
+TypeScript project, Lua→TS packages, contracts, and data. See
+`calgary-gta/README.md`.
 
 ## Notes
 
-- Lessons 1–15 are plain Lua. Lessons 16–17 are a real FiveM resource (`resources/shops/`) — the only part of this repo that installs into a server. Framework (ESX/QBCore) wiring comes later.
-- **Running it in a FiveM server:** see [FIVEM_SERVER_SETUP.md](FIVEM_SERVER_SETUP.md) — FXServer install, where the resource goes, the `server.cfg` line, and the in-game test checklist.
-- Adding an inventory item = 4 touches: the slot, the buy price, the sell price, and one mention in `showInventory()`.
+- Lessons 1–15 are plain Lua. Everything after them is standalone
+  JavaScript. Nothing in this repo installs into a game server.

@@ -1,9 +1,8 @@
 {
-  "description": "Street & zone mapper core in TypeScript \u2014 port of the Lua roads-logger draft, proof for adapting the Lua frameworks to a universal language. Pure logic + adapter seam: runs in Node, browser simulator, or a FiveM JS resource.",
+  "description": "Street & zone mapper core in TypeScript \u2014 port of the Lua roads-logger draft, proof for adapting the Lua frameworks to a universal language. Pure logic + adapter seam: runs in Node, browser simulator, or a standalone JS.",
   "exports": {
     ".": "./src/mapper.ts",
     "./adapter": "./src/adapter.ts",
-    "./fivem": "./src/fivem-adapter.ts",
     "./types": "./src/types.ts"
   },
   "name": "@gta-rp/roads-mapper",

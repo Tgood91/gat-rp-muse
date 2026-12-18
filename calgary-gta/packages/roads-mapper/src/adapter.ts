@@ -1,5 +1,5 @@
 // The adapter seam: everything the mapper needs from "the game".
-// In FiveM these wrap GTA natives; in the in-app simulator they read the
+// On a platform these wrap its natives; in the in-app simulator they read the
 // simulated world; in tests they're stubs. The core logic in mapper.ts
 // never knows which one it's talking to — that's the whole porting trick
 // for the Lua frameworks: natives quarantined here, logic universal.

@@ -4,9 +4,9 @@
 //   sessionPayload <- client/main.lua sessionPayload()
 //   mergeInto()    <- server/main.lua mergeInto()
 //   mergeSession() <- server/main.lua save handler (minus file I/O)
-// Anything platform-specific (FiveM natives, the in-app simulator, file
+// Anything platform-specific (platform natives, the in-app simulator, file
 // saving) lives behind the adapter in adapter.ts. This file runs
-// anywhere TypeScript runs: Node, browser, FiveM JS resource.
+// anywhere TypeScript runs: Node, browser, standalone JS.
 
 import { aggregateKey, type RoadsMap, type Sample, type StreetAggregate } from './types.ts';
 
